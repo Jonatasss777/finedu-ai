@@ -1,7 +1,11 @@
-# FinEdu AI — API de Autenticação (Sprint III)
+# FinEdu AI — API
 
-Sistema de registro e login por **e-mail e senha** (sem OAuth de terceiros, conforme exigido),
-construído com FastAPI + SQLAlchemy + JWT + bcrypt.
+API em FastAPI + SQLAlchemy + JWT + bcrypt.
+
+- **Sprint III:** registro e login por **e-mail e senha** (sem OAuth de terceiros).
+- **Sprint IV:** CRUDs relacionados de Categorias e Transações.
+- **Sprint V:** controle financeiro mensal (dashboard), metas com aportes e simulador de investimentos.
+  Modelo de dados e regras em [`docs/sprint4-5/modelo-de-dados.md`](../docs/sprint4-5/modelo-de-dados.md).
 
 ## Como rodar localmente
 
@@ -27,13 +31,20 @@ Para usar PostgreSQL, defina a variável de ambiente `DATABASE_URL` antes de sub
 export DATABASE_URL="postgresql://usuario:senha@localhost:5432/finedu_ai"
 ```
 
-## Endpoints
+## Endpoints de autenticação
 
 | Método | Rota                | Descrição                                      | Sucesso | Erros |
 |--------|---------------------|-------------------------------------------------|---------|-------|
 | POST   | `/api/auth/register`| Cria uma nova conta (nome, e-mail, senha...)     | `201`   | `400` e-mail já cadastrado / `422` dados inválidos |
 | POST   | `/api/auth/login`   | Autentica com e-mail e senha, retorna um token   | `200`   | `401` e-mail ou senha incorretos |
 | GET    | `/api/auth/me`      | Retorna o usuário autenticado (rota protegida)   | `200`   | `401` sem token ou token inválido/expirado |
+| POST   | `/api/auth/demo`    | Cria uma conta de demonstração com dados de exemplo | `200` | — |
+
+As rotas de `/api/categorias`, `/api/transacoes`, `/api/metas`, `/api/simulacoes` e `/api/dashboard`
+exigem o token e estão documentadas no Swagger (`/docs`) e no documento de modelo de dados.
+
+> Se você já tinha um `finedu.db` da Sprint III, as tabelas novas são criadas sozinhas ao subir a API.
+> Usuários antigos começam sem categorias; é só criar pela tela ou apagar o `finedu.db` para recomeçar.
 
 A senha nunca é armazenada em texto puro: é transformada em hash com **bcrypt** antes de ir para
 o banco (campo `senha_hash`, conforme o DER do projeto). O login compara o hash, nunca a senha crua.
@@ -61,8 +72,8 @@ curl -X POST http://127.0.0.1:8000/api/auth/login \
 
 ## Integração com o front-end (protótipo FinEdu AI)
 
-O arquivo `../frontend/index.html` já está adaptado para consumir esta API:
-as telas de **Cadastro** e **Login** fazem `fetch` para `http://127.0.0.1:8000/api/auth/...`
+O arquivo `../frontend/index.html` consome esta API: Cadastro, Login, Painel, Financeiro,
+Metas e Simulador fazem `fetch` para `http://127.0.0.1:8000/api/...`
 e exibem mensagens de erro reais (e-mail duplicado, senha incorreta) em vez de simular
 tudo em JavaScript. Basta abrir o HTML no navegador com o backend rodando.
 
@@ -73,8 +84,11 @@ Os comandos acima devem ser rodados de dentro da pasta `backend/`.
 ```
 backend/
 ├── app/
-│   ├── main.py          # rotas da API (register, login, me)
-│   ├── models.py        # entidade Usuario (SQLAlchemy)
+│   ├── main.py          # app FastAPI + rotas de autenticação (register, login, me, demo)
+│   ├── deps.py          # dependência que valida o token (usuário autenticado)
+│   ├── seed.py          # categorias padrão e dados da conta demo
+│   ├── routers/         # categorias, transacoes, metas, simulacoes, dashboard
+│   ├── models.py        # entidades do banco (SQLAlchemy)
 │   ├── schemas.py       # validação de entrada/saída (Pydantic)
 │   ├── auth_utils.py    # hash de senha (bcrypt) e geração/validação de JWT
 │   └── database.py      # conexão com o banco (SQLite por padrão)
