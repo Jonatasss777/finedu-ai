@@ -1,19 +1,22 @@
-from fastapi import FastAPI, Depends, HTTPException, status, Header
+import secrets
+from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from typing import Optional
 
-from . import models, schemas, auth_utils
+from . import models, schemas, auth_utils, seed
 from .database import engine, get_db, Base
+from .deps import usuario_autenticado
+from .routers import categorias, transacoes, metas, simulacoes, dashboard
 
 # Cria as tabelas no banco (SQLite por padrão) se ainda não existirem.
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
-    title="FinEdu AI - API de Autenticação",
-    description="Sprint III - Sistema de registro e login (e-mail/senha, sem OAuth de terceiros).",
-    version="1.0.0",
+    title="FinEdu AI - API",
+    description="Sprint III: autenticação (e-mail/senha). Sprint IV: CRUDs de Categorias e Transações. "
+                "Sprint V: Controle financeiro mensal, Metas com aportes e Simulador de investimentos.",
+    version="2.0.0",
 )
 
 # Libera o acesso do front-end (protótipo HTML / React) rodando em outra porta/origem.
@@ -54,6 +57,8 @@ def registrar(dados: schemas.UsuarioCreate, db: Session = Depends(get_db)):
     )
     db.add(novo_usuario)
     try:
+        db.flush()
+        seed.criar_categorias_padrao(db, novo_usuario)  # todo usuário começa com categorias prontas
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -84,24 +89,30 @@ def login(dados: schemas.UsuarioLogin, db: Session = Depends(get_db)):
     return schemas.TokenOut(access_token=token, usuario=usuario)
 
 
-def usuario_autenticado(
-    authorization: Optional[str] = Header(None), db: Session = Depends(get_db)
-) -> models.Usuario:
-    """Dependência que extrai e valida o usuário a partir do header Authorization: Bearer <token>."""
-    erro = HTTPException(status_code=401, detail="Não autenticado.")
-    if not authorization or not authorization.startswith("Bearer "):
-        raise erro
-    token = authorization.removeprefix("Bearer ").strip()
-    payload = auth_utils.decodificar_access_token(token)
-    if not payload:
-        raise HTTPException(status_code=401, detail="Sessão inválida ou expirada.")
-    usuario = db.query(models.Usuario).filter(models.Usuario.id == int(payload["sub"])).first()
-    if not usuario:
-        raise erro
-    return usuario
+@app.post("/api/auth/demo", response_model=schemas.TokenOut, tags=["Autenticação"])
+def entrar_demo(db: Session = Depends(get_db)):
+    """Cria uma conta de demonstração já preenchida com 6 meses de dados (usada pelo botão 'Entrar como visitante')."""
+    usuario = models.Usuario(nome="Visitante FinEdu", email=f"demo-{secrets.token_hex(4)}@finedu.ai",
+                             senha_hash=auth_utils.hash_senha(secrets.token_urlsafe(16)),
+                             perfil_investidor="Moderado")
+    db.add(usuario)
+    db.flush()
+    seed.popular_conta_demo(db, usuario)
+    db.commit()
+    db.refresh(usuario)
+    token = auth_utils.criar_access_token(usuario.id, usuario.email)
+    return schemas.TokenOut(access_token=token, usuario=usuario)
 
 
 @app.get("/api/auth/me", response_model=schemas.UsuarioOut, tags=["Autenticação"])
 def meu_perfil(usuario: models.Usuario = Depends(usuario_autenticado)):
     """Retorna os dados do usuário autenticado (rota protegida, exige token válido)."""
     return usuario
+
+
+# Rotas das Sprints IV e V
+app.include_router(categorias.router)
+app.include_router(transacoes.router)
+app.include_router(metas.router)
+app.include_router(simulacoes.router)
+app.include_router(dashboard.router)

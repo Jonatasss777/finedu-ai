@@ -277,6 +277,21 @@
     .screen{ padding:22px 18px 40px; }
     .form-grid{ grid-template-columns:1fr 1fr; }
   }
+  /* ---- Sprint IV/V ---- */
+  .icon-btn{ background:transparent; border:1px solid var(--border); border-radius:8px; padding:4px 8px; cursor:pointer; font-size:12.5px; color:var(--text); }
+  .icon-btn:hover{ background:var(--surface-2); }
+  .icon-btn.danger:hover{ background:var(--risk-light); border-color:var(--risk); }
+  .actions{ display:flex; gap:6px; justify-content:flex-end; }
+  .form-msg{ color:var(--risk); font-size:13px; margin:8px 0 0; display:none; }
+  .empty{ color:var(--text-muted); font-size:13.5px; padding:14px 0; text-align:center; }
+  .cat-list{ display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+  .cat-row{ display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; }
+  .cat-row .grow{ flex:1; font-size:13.5px; }
+  .aporte-list{ font-size:12.5px; color:var(--text-muted); display:flex; flex-direction:column; gap:4px; max-height:110px; overflow:auto; }
+  .aporte-list div{ display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .grid > *{ min-width:0; }
+  .goal-card input{ min-width:0; }
+  .month-pick{ padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font-family:inherit; }
 </style>
 </head>
 <body>
@@ -376,13 +391,13 @@
     <section class="screen active" id="screen-dashboard">
       <div class="page-head">
         <h1>Olá, <span id="dashGreetingName">Jonatas</span> 👋</h1>
-        <p>Aqui está o resumo da sua vida financeira em setembro.</p>
+        <p>Aqui está o resumo da sua vida financeira em <span id="dashMesNome">—</span>.</p>
       </div>
       <div class="grid grid-4" style="margin-bottom:16px;">
-        <div class="card stat"><span class="label">Saldo do mês</span><span class="value num">R$ 1.240</span><span class="delta up">↑ 12% vs. agosto</span></div>
-        <div class="card stat"><span class="label">Receitas</span><span class="value num">R$ 3.800</span><span class="delta up">↑ 4%</span></div>
-        <div class="card stat"><span class="label">Despesas</span><span class="value num">R$ 2.560</span><span class="delta down">↑ 6%</span></div>
-        <div class="card stat"><span class="label">Investido total</span><span class="value num">R$ 7.930</span><span class="delta up">↑ 9%</span></div>
+        <div class="card stat"><span class="label">Saldo do mês</span><span class="value num" id="dashSaldo">R$ 0</span><span class="delta" id="dashSaldoInfo">receitas − despesas − investimentos</span></div>
+        <div class="card stat"><span class="label">Receitas</span><span class="value num" id="dashReceitas">R$ 0</span><span class="delta up">no mês</span></div>
+        <div class="card stat"><span class="label">Despesas</span><span class="value num" id="dashDespesas">R$ 0</span><span class="delta down">no mês</span></div>
+        <div class="card stat"><span class="label">Investido total</span><span class="value num" id="dashInvestido">R$ 0</span><span class="delta up">todas as transações de investimento</span></div>
       </div>
       <div class="grid grid-2">
         <div class="card">
@@ -412,33 +427,55 @@
     <!-- FINANCEIRO -->
     <section class="screen" id="screen-financeiro">
       <div class="page-head"><h1>Controle financeiro</h1><p>Cadastre receitas, despesas e investimentos para acompanhar seu equilíbrio mensal.</p></div>
-      <div class="tabs" id="finTabs">
-        <button class="tab active" data-fin="receitas">Receitas</button>
-        <button class="tab" data-fin="despesas">Despesas</button>
-        <button class="tab" data-fin="investimentos">Investimentos</button>
+      <div class="row-between" style="margin-bottom:12px; gap:12px; flex-wrap:wrap;">
+        <div class="tabs" id="finTabs" style="margin:0;">
+          <button class="tab active" data-fin="receita">Receitas</button>
+          <button class="tab" data-fin="despesa">Despesas</button>
+          <button class="tab" data-fin="investimento">Investimentos</button>
+        </div>
+        <label style="font-size:13px; color:var(--text-muted);">Mês <input type="month" id="finMes" class="month-pick"></label>
       </div>
       <div class="grid grid-2">
         <div class="card">
           <div class="row-between" style="margin-bottom:14px;">
-            <h3 style="margin:0;" id="finTitle">Receitas de setembro</h3>
-            <button class="btn btn-primary" id="btnNewTx">+ Nova entrada</button>
+            <h3 style="margin:0;" id="finTitle">Receitas</h3>
+            <button class="btn btn-primary" id="btnNewTx">+ Nova transação</button>
           </div>
           <div class="field-form" id="txForm" style="display:none; margin-bottom:16px;">
             <div class="form-grid">
               <div class="field"><label>Descrição</label><input id="txDesc" placeholder="Ex: Freelance"></div>
-              <div class="field"><label>Categoria</label><input id="txCat" placeholder="Ex: Trabalho extra"></div>
-              <div class="field"><label>Valor (R$)</label><input id="txVal" type="number" placeholder="0,00"></div>
-              <div class="field"><button class="btn btn-primary" id="btnAddTx">Adicionar</button></div>
+              <div class="field"><label>Categoria</label><select id="txCat"></select></div>
+              <div class="field"><label>Valor (R$)</label><input id="txVal" type="number" step="0.01" min="0" placeholder="0,00"></div>
+              <div class="field"><label>Data</label><input id="txData" type="date"></div>
             </div>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <button class="btn btn-primary" id="btnSaveTx">Salvar</button>
+              <button class="btn btn-ghost" id="btnCancelTx">Cancelar</button>
+            </div>
+            <p class="form-msg" id="txMsg"></p>
           </div>
           <table>
-            <thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th style="text-align:right;">Valor</th></tr></thead>
+            <thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th style="text-align:right;">Valor</th><th></th></tr></thead>
             <tbody id="txTableBody"></tbody>
           </table>
         </div>
-        <div class="card">
-          <h3>Distribuição por categoria</h3>
-          <canvas id="chartCategoria" height="220"></canvas>
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="card">
+            <h3>Distribuição por categoria</h3>
+            <canvas id="chartCategoria" height="220"></canvas>
+          </div>
+          <div class="card">
+            <div class="row-between"><h3 style="margin:0;">Categorias</h3><button class="btn btn-ghost" id="btnNewCat">+ Categoria</button></div>
+            <div id="catForm" style="display:none; margin-top:12px;">
+              <div class="form-grid" style="grid-template-columns:2fr 1fr 1fr;">
+                <div class="field"><label>Nome</label><input id="catNome" placeholder="Ex: Saúde"></div>
+                <div class="field"><label>Ícone</label><input id="catIcone" placeholder="🏷️" maxlength="4"></div>
+                <div class="field"><button class="btn btn-primary" id="btnSaveCat">Salvar</button></div>
+              </div>
+              <p class="form-msg" id="catMsg"></p>
+            </div>
+            <div class="cat-list" id="catList"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -449,6 +486,20 @@
       <div class="row-between" style="margin-bottom:16px;">
         <span></span>
         <button class="btn btn-primary" id="btnNewGoal">+ Nova meta</button>
+      </div>
+      <div class="card" id="goalForm" style="display:none; margin-bottom:16px;">
+        <h3 id="goalFormTitle" style="margin-top:0;">Nova meta</h3>
+        <div class="form-grid">
+          <div class="field"><label>Título</label><input id="goalTitulo" placeholder="Ex: Reserva de emergência"></div>
+          <div class="field"><label>Ícone</label><input id="goalIcone" placeholder="🎯" maxlength="4"></div>
+          <div class="field"><label>Valor alvo (R$)</label><input id="goalAlvo" type="number" step="0.01" min="0"></div>
+          <div class="field"><label>Prazo</label><input id="goalPrazo" type="date"></div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button class="btn btn-primary" id="btnSaveGoal">Salvar</button>
+          <button class="btn btn-ghost" id="btnCancelGoal">Cancelar</button>
+        </div>
+        <p class="form-msg" id="goalMsg"></p>
       </div>
       <div class="grid grid-3" id="goalsGrid"></div>
     </section>
@@ -489,7 +540,15 @@
             <div><div class="label" style="font-size:12px;color:var(--text-muted);">Rendimento</div><div class="num" id="simRendimento" style="color:var(--gold);">R$ 0</div></div>
           </div>
           <canvas id="chartSim" height="180"></canvas>
+          <button class="btn btn-primary" id="btnSaveSim" style="align-self:flex-start;">Salvar simulação</button>
         </div>
+      </div>
+      <div class="card" style="margin-top:16px;">
+        <h3>Simulações salvas</h3>
+        <table>
+          <thead><tr><th>Investimento</th><th>Por mês</th><th>Tempo</th><th style="text-align:right;">Investido</th><th style="text-align:right;">Total final</th><th></th></tr></thead>
+          <tbody id="simTableBody"></tbody>
+        </table>
       </div>
     </section>
 
@@ -678,23 +737,26 @@ function enterApp(){
   setTimeout(()=>{ if(window._catChart) window._catChart.resize(); if(window._simChart) window._simChart.resize(); }, 50);
 }
 
-async function chamarAPI(caminho, corpo){
+async function api(metodo, caminho, corpo){
+  const headers = { 'Content-Type': 'application/json' };
+  if(authToken) headers['Authorization'] = 'Bearer ' + authToken;
   let resposta;
   try{
-    resposta = await fetch(API_BASE + caminho, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(corpo),
-    });
+    resposta = await fetch(API_BASE + caminho, { method: metodo, headers, body: corpo ? JSON.stringify(corpo) : undefined });
   }catch(erroDeRede){
     throw new Error('Não foi possível conectar à API em ' + API_BASE + '. Confirme se o backend está rodando (uvicorn app.main:app --reload).');
   }
+  if(resposta.status === 204) return null;
   const dados = await resposta.json().catch(()=>({}));
   if(!resposta.ok){
-    throw new Error(dados.detail || 'Ocorreu um erro inesperado.');
+    if(resposta.status === 401 && authToken){ authToken = null; document.getElementById('loginScreen').style.display='flex'; }
+    let msg = dados.detail;
+    if(Array.isArray(msg)) msg = 'Confira os campos: ' + msg.map(e=>e.loc[e.loc.length-1]).join(', ');
+    throw new Error(msg || 'Ocorreu um erro inesperado.');
   }
   return dados;
 }
+const chamarAPI = (caminho, corpo) => api('POST', caminho, corpo);
 
 // ---------- Login ----------
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -711,6 +773,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     authToken = dados.access_token;
     applyUserToUI(dados.usuario);
     enterApp();
+    carregarTudo();
   }catch(err){
     showFormError('loginError', err.message);
   }finally{
@@ -718,10 +781,22 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   }
 });
 
-document.getElementById('btnGuest').addEventListener('click', () => {
-  // Modo visitante: não chama a API, só demonstra o app com dados de exemplo.
-  applyUserToUI({ nome: 'Jonatas Andrade', email: 'visitante@finedu.ai' });
-  enterApp();
+document.getElementById('btnGuest').addEventListener('click', async () => {
+  // Modo visitante: cria uma conta de demonstração no backend, já com 6 meses de dados de exemplo.
+  hideFormError('loginError');
+  const btn = document.getElementById('btnGuest');
+  btn.disabled = true; btn.textContent = 'Preparando dados de exemplo...';
+  try{
+    const dados = await chamarAPI('/api/auth/demo', {});
+    authToken = dados.access_token;
+    applyUserToUI(dados.usuario);
+    enterApp();
+    carregarTudo();
+  }catch(err){
+    showFormError('loginError', err.message);
+  }finally{
+    btn.disabled = false; btn.textContent = 'Entrar como visitante';
+  }
 });
 
 document.getElementById('linkToRegister').addEventListener('click', e=>{ e.preventDefault(); document.getElementById('loginScreen').style.display='none'; document.getElementById('registerScreen').style.display='flex'; });
@@ -746,6 +821,7 @@ document.getElementById('registerForm').addEventListener('submit', async (e) => 
     authToken = dados.access_token;
     applyUserToUI(dados.usuario);
     enterApp();
+    carregarTudo();
   }catch(err){
     showFormError('registerError', err.message);
   }finally{
@@ -771,80 +847,247 @@ document.querySelectorAll('.nav-item, [data-goto]').forEach(el=>{
 
 const fmt = n => n.toLocaleString('pt-BR', {style:'currency', currency:'BRL', maximumFractionDigits:0});
 
-// ---------- Dashboard chart ----------
-new Chart(document.getElementById('chartFluxo'), {
-  type:'bar',
-  data:{ labels:['Abr','Mai','Jun','Jul','Ago','Set'],
-    datasets:[
-      {label:'Receitas', data:[3400,3500,3600,3700,3650,3800], backgroundColor:'#2F6F4E', borderRadius:6},
-      {label:'Despesas', data:[2900,3100,2800,3000,2400,2560], backgroundColor:'#C08A2E', borderRadius:6}
-    ]},
-  options:{ responsive:true, plugins:{legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}}}, scales:{ y:{ grid:{color:'#DCE3DB'} }, x:{ grid:{display:false} } } }
-});
+// ================== Sprints IV e V: dados vindos da API ==================
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt2 = n => Number(n).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const hojeISO = () => new Date().toISOString().slice(0,10);
+const mesAtual = () => new Date().toISOString().slice(0,7);
+const dataBR = iso => iso ? iso.split('-').reverse().join('/') : '';
+const NOMES_TIPO = {receita:'Receitas', despesa:'Despesas', investimento:'Investimentos'};
+const CORES_TIPO = {receita:'var(--brand-dark)', despesa:'var(--risk)', investimento:'var(--gold)'};
+function msg(id, texto){ const el = document.getElementById(id); el.textContent = texto || ''; el.style.display = texto ? 'block' : 'none'; }
 
-// ---------- Goals data ----------
-const goals = [
-  {icon:'🎮', name:'PC Gamer', target:5000, saved:3600},
-  {icon:'🛡️', name:'Reserva de emergência', target:6000, saved:2100},
-  {icon:'✈️', name:'Viagem de intercâmbio', target:12000, saved:1800},
-];
-function renderGoals(){
-  const mk = g => {
-    const pct = Math.min(100, Math.round(g.saved/g.target*100));
-    return `<div class="card goal-card">
-      <div class="goal-top"><div class="goal-icon">${g.icon}</div><div><h3 style="margin:0;">${g.name}</h3><div class="num" style="font-size:13px;color:var(--text-muted);">${fmt(g.saved)} de ${fmt(g.target)}</div></div></div>
-      <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-      <div class="goal-meta"><span>${pct}%</span><span>Faltam ${fmt(g.target-g.saved)}</span></div>
-    </div>`;
-  };
-  document.getElementById('goalsGrid').innerHTML = goals.map(mk).join('');
-  document.getElementById('dashGoals').innerHTML = goals.slice(0,3).map(mk).join('');
+async function carregarTudo(){
+  try{
+    await Promise.all([carregarCategorias(), carregarMetas(), carregarSimulacoes()]);
+    await Promise.all([carregarTransacoes(), carregarDashboard()]);
+  }catch(err){ alertaErro(err); }
 }
-renderGoals();
-document.getElementById('btnNewGoal').addEventListener('click', ()=>{
-  const name = prompt('Nome da meta:'); if(!name) return;
-  const target = parseFloat(prompt('Valor alvo (R$):','1000'))||1000;
-  goals.push({icon:'🎯', name, target, saved:0});
-  renderGoals();
+function alertaErro(err){ console.error(err); }
+
+// ---------- Dashboard ----------
+let fluxoChart = null;
+async function carregarDashboard(){
+  const d = await api('GET', '/api/dashboard?mes=' + mesAtual());
+  document.getElementById('dashMesNome').textContent = d.mes_nome + '/' + d.mes.slice(0,4);
+  document.getElementById('dashSaldo').textContent = fmt(d.saldo);
+  document.getElementById('dashSaldo').style.color = d.saldo < 0 ? 'var(--risk)' : '';
+  document.getElementById('dashReceitas').textContent = fmt(d.receitas);
+  document.getElementById('dashDespesas').textContent = fmt(d.despesas);
+  document.getElementById('dashInvestido').textContent = fmt(d.investido_total);
+  if(fluxoChart) fluxoChart.destroy();
+  fluxoChart = new Chart(document.getElementById('chartFluxo'), {
+    type:'bar',
+    data:{ labels: d.fluxo_6_meses.map(f=>f.mes),
+      datasets:[
+        {label:'Receitas', data:d.fluxo_6_meses.map(f=>f.receitas), backgroundColor:'#2F6F4E', borderRadius:6},
+        {label:'Despesas', data:d.fluxo_6_meses.map(f=>f.despesas), backgroundColor:'#C08A2E', borderRadius:6}
+      ]},
+    options:{ responsive:true, plugins:{legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}}}, scales:{ y:{ grid:{color:'#DCE3DB'} }, x:{ grid:{display:false} } } }
+  });
+  document.getElementById('dashGoals').innerHTML = d.metas.length ? d.metas.map(m=>cardMeta(m, false)).join('') : '<div class="empty">Nenhuma meta ainda.</div>';
+}
+
+// ---------- Categorias (CRUD) ----------
+let categorias = [];
+let editandoCategoria = null;
+async function carregarCategorias(){
+  categorias = await api('GET', '/api/categorias');
+  renderCategorias();
+}
+function renderCategorias(){
+  const doTipo = categorias.filter(c=>c.tipo===finTab);
+  document.getElementById('catList').innerHTML = doTipo.length ? doTipo.map(c=>`
+    <div class="cat-row">
+      <span>${esc(c.icone)}</span>
+      <span class="grow">${esc(c.nome)} <span style="color:var(--text-muted); font-size:12px;">· ${c.total_transacoes} transação(ões)</span></span>
+      <button class="icon-btn" data-edit-cat="${c.id}">Editar</button>
+      <button class="icon-btn danger" data-del-cat="${c.id}">Excluir</button>
+    </div>`).join('') : '<div class="empty">Nenhuma categoria deste tipo.</div>';
+  document.getElementById('txCat').innerHTML = doTipo.map(c=>`<option value="${c.id}">${esc(c.icone)} ${esc(c.nome)}</option>`).join('');
+}
+function abrirFormCategoria(cat){
+  editandoCategoria = cat ? cat.id : null;
+  document.getElementById('catNome').value = cat ? cat.nome : '';
+  document.getElementById('catIcone').value = cat ? cat.icone : '';
+  msg('catMsg', '');
+  document.getElementById('catForm').style.display = 'block';
+  document.getElementById('catNome').focus();
+}
+document.getElementById('btnNewCat').addEventListener('click', ()=>{
+  const f = document.getElementById('catForm');
+  if(f.style.display==='block' && !editandoCategoria){ f.style.display='none'; return; }
+  abrirFormCategoria(null);
+});
+document.getElementById('btnSaveCat').addEventListener('click', async ()=>{
+  const corpo = { nome: document.getElementById('catNome').value.trim(), tipo: finTab, icone: document.getElementById('catIcone').value.trim() || '🏷️' };
+  try{
+    if(editandoCategoria) await api('PUT', '/api/categorias/' + editandoCategoria, corpo);
+    else await api('POST', '/api/categorias', corpo);
+    document.getElementById('catForm').style.display = 'none';
+    await carregarCategorias(); await carregarTransacoes();
+  }catch(err){ msg('catMsg', err.message); }
+});
+document.getElementById('catList').addEventListener('click', async e=>{
+  const ed = e.target.dataset.editCat, del = e.target.dataset.delCat;
+  if(ed) abrirFormCategoria(categorias.find(c=>c.id==ed));
+  if(del){
+    const c = categorias.find(c=>c.id==del);
+    if(!confirm(`Excluir a categoria "${c.nome}"?`)) return;
+    try{ await api('DELETE', '/api/categorias/' + del); await carregarCategorias(); }
+    catch(err){ abrirFormCategoria(null); document.getElementById('catForm').style.display='block'; msg('catMsg', err.message); }
+  }
 });
 
-// ---------- Financeiro ----------
-const tx = {
-  receitas:[ {desc:'Salário', cat:'Trabalho', date:'01/09', val:3200}, {desc:'Freelance', cat:'Trabalho extra', date:'14/09', val:600} ],
-  despesas:[ {desc:'Aluguel', cat:'Moradia', date:'05/09', val:1200}, {desc:'Mercado', cat:'Alimentação', date:'10/09', val:540}, {desc:'Transporte', cat:'Transporte', date:'12/09', val:220}, {desc:'Assinaturas', cat:'Lazer', date:'15/09', val:80} ],
-  investimentos:[ {desc:'Tesouro Selic', cat:'Renda fixa', date:'05/09', val:300}, {desc:'ETF BOVA11', cat:'Ações', date:'05/09', val:150} ],
-};
-let finTab = 'receitas';
-const finColors = {receitas:'var(--brand-dark)', despesas:'var(--risk)', investimentos:'var(--gold)'};
-function renderFin(){
-  const rows = tx[finTab];
-  document.getElementById('finTitle').textContent = {receitas:'Receitas', despesas:'Despesas', investimentos:'Investimentos'}[finTab]+' de setembro';
-  document.getElementById('txTableBody').innerHTML = rows.map(r=>`<tr><td>${r.desc}</td><td><span class="tag" style="background:var(--surface-2);">${r.cat}</span></td><td>${r.date}</td><td style="text-align:right; color:${finColors[finTab]};" class="num">${fmt(r.val)}</td></tr>`).join('');
-  const byCat = {};
-  rows.forEach(r=> byCat[r.cat] = (byCat[r.cat]||0) + r.val);
-  if(window._catChart) window._catChart.destroy();
-  window._catChart = new Chart(document.getElementById('chartCategoria'), {
+// ---------- Transações (CRUD) ----------
+let finTab = 'receita';
+let transacoes = [];
+let editandoTransacao = null;
+let catChart = null;
+document.getElementById('finMes').value = mesAtual();
+document.getElementById('finMes').addEventListener('change', carregarTransacoes);
+async function carregarTransacoes(){
+  const mes = document.getElementById('finMes').value || mesAtual();
+  transacoes = await api('GET', `/api/transacoes?tipo=${finTab}&mes=${mes}`);
+  renderTransacoes();
+}
+function renderTransacoes(){
+  const [a, m] = (document.getElementById('finMes').value || mesAtual()).split('-');
+  const total = transacoes.reduce((s,t)=>s+t.valor, 0);
+  document.getElementById('finTitle').textContent = `${NOMES_TIPO[finTab]} de ${m}/${a} · ${fmt2(total)}`;
+  document.getElementById('txTableBody').innerHTML = transacoes.length ? transacoes.map(t=>`
+    <tr>
+      <td>${esc(t.descricao)}</td>
+      <td><span class="tag" style="background:var(--surface-2);">${esc(t.categoria_icone)} ${esc(t.categoria_nome)}</span></td>
+      <td>${dataBR(t.data)}</td>
+      <td style="text-align:right; color:${CORES_TIPO[finTab]};" class="num">${fmt2(t.valor)}</td>
+      <td><div class="actions"><button class="icon-btn" data-edit-tx="${t.id}">Editar</button><button class="icon-btn danger" data-del-tx="${t.id}">Excluir</button></div></td>
+    </tr>`).join('') : '<tr><td colspan="5" class="empty">Nenhuma transação neste mês.</td></tr>';
+  const porCat = {};
+  transacoes.forEach(t=> porCat[t.categoria_nome] = (porCat[t.categoria_nome]||0) + t.valor);
+  if(catChart) catChart.destroy();
+  catChart = window._catChart = new Chart(document.getElementById('chartCategoria'), {
     type:'doughnut',
-    data:{ labels:Object.keys(byCat), datasets:[{ data:Object.values(byCat), backgroundColor:['#2F6F4E','#C08A2E','#B34433','#5B6B62','#7FB69A'] }] },
-    options:{ plugins:{legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}}} }
+    data:{ labels:Object.keys(porCat), datasets:[{ data:Object.values(porCat), backgroundColor:['#2F6F4E','#C08A2E','#B34433','#5B6B62','#7FB69A','#D9A94D','#1F4E37'] }] },
+    options:{ aspectRatio:1.6, plugins:{legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}}} }
   });
 }
-renderFin();
+function abrirFormTransacao(t){
+  editandoTransacao = t ? t.id : null;
+  document.getElementById('txDesc').value = t ? t.descricao : '';
+  document.getElementById('txVal').value = t ? t.valor : '';
+  document.getElementById('txData').value = t ? t.data : hojeISO();
+  if(t) document.getElementById('txCat').value = t.categoria_id;
+  document.getElementById('btnSaveTx').textContent = t ? 'Salvar alterações' : 'Adicionar';
+  msg('txMsg', '');
+  document.getElementById('txForm').style.display = 'block';
+}
 document.querySelectorAll('#finTabs .tab').forEach(t=>t.addEventListener('click', ()=>{
   document.querySelectorAll('#finTabs .tab').forEach(x=>x.classList.remove('active')); t.classList.add('active');
-  finTab = t.dataset.fin; document.getElementById('txForm').style.display='none'; renderFin();
+  finTab = t.dataset.fin;
+  document.getElementById('txForm').style.display='none'; document.getElementById('catForm').style.display='none';
+  renderCategorias(); carregarTransacoes().catch(alertaErro);
 }));
 document.getElementById('btnNewTx').addEventListener('click', ()=>{
-  const f = document.getElementById('txForm'); f.style.display = f.style.display==='none' ? 'block':'none';
+  const f = document.getElementById('txForm');
+  if(f.style.display==='block' && !editandoTransacao){ f.style.display='none'; return; }
+  abrirFormTransacao(null);
 });
-document.getElementById('btnAddTx').addEventListener('click', ()=>{
-  const desc = document.getElementById('txDesc').value || 'Nova entrada';
-  const cat = document.getElementById('txCat').value || 'Outros';
-  const val = parseFloat(document.getElementById('txVal').value) || 0;
-  tx[finTab].push({desc, cat, date:'hoje', val});
-  document.getElementById('txDesc').value=''; document.getElementById('txCat').value=''; document.getElementById('txVal').value='';
-  document.getElementById('txForm').style.display='none';
-  renderFin();
+document.getElementById('btnCancelTx').addEventListener('click', ()=>{ document.getElementById('txForm').style.display='none'; });
+document.getElementById('btnSaveTx').addEventListener('click', async ()=>{
+  const corpo = {
+    descricao: document.getElementById('txDesc').value.trim(),
+    categoria_id: parseInt(document.getElementById('txCat').value),
+    valor: parseFloat(document.getElementById('txVal').value),
+    data: document.getElementById('txData').value,
+  };
+  if(!corpo.descricao || !corpo.categoria_id || !(corpo.valor > 0) || !corpo.data){ msg('txMsg', 'Preencha descrição, categoria, valor e data.'); return; }
+  try{
+    if(editandoTransacao) await api('PUT', '/api/transacoes/' + editandoTransacao, corpo);
+    else await api('POST', '/api/transacoes', corpo);
+    document.getElementById('txForm').style.display = 'none';
+    await Promise.all([carregarTransacoes(), carregarCategorias(), carregarDashboard()]);
+  }catch(err){ msg('txMsg', err.message); }
+});
+document.getElementById('txTableBody').addEventListener('click', async e=>{
+  const ed = e.target.dataset.editTx, del = e.target.dataset.delTx;
+  if(ed) abrirFormTransacao(transacoes.find(t=>t.id==ed));
+  if(del){
+    const t = transacoes.find(t=>t.id==del);
+    if(!confirm(`Excluir "${t.descricao}" (${fmt2(t.valor)})?`)) return;
+    try{ await api('DELETE', '/api/transacoes/' + del); await Promise.all([carregarTransacoes(), carregarCategorias(), carregarDashboard()]); }
+    catch(err){ alert(err.message); }
+  }
+});
+
+// ---------- Metas com aportes ----------
+let metas = [];
+let editandoMeta = null;
+function cardMeta(g, comAcoes){
+  const prazo = g.prazo ? ` · até ${dataBR(g.prazo)}` : '';
+  const acoes = comAcoes ? `
+      <div class="field" style="flex-direction:row; gap:6px;">
+        <input type="number" step="0.01" min="0" placeholder="Valor do aporte" id="aporteVal-${g.id}" style="flex:1; min-width:0;">
+        <button class="btn btn-primary" data-aporte="${g.id}">Guardar</button>
+      </div>
+      <div class="aporte-list">${g.aportes.map(a=>`<div><span>${dataBR(a.data)} · ${fmt2(a.valor)}</span><button class="icon-btn danger" data-del-aporte="${g.id}:${a.id}">×</button></div>`).join('') || '<span>Nenhum aporte ainda.</span>'}</div>
+      <div class="actions"><button class="icon-btn" data-edit-meta="${g.id}">Editar</button><button class="icon-btn danger" data-del-meta="${g.id}">Excluir</button></div>` : '';
+  return `<div class="card goal-card">
+      <div class="goal-top"><div class="goal-icon">${esc(g.icone)}</div><div><h3 style="margin:0;">${esc(g.titulo)}</h3><div class="num" style="font-size:13px;color:var(--text-muted);">${fmt(g.valor_guardado)} de ${fmt(g.valor_alvo)}${prazo}</div></div></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${g.percentual}%;"></div></div>
+      <div class="goal-meta"><span>${g.percentual}%</span><span>${g.falta > 0 ? 'Faltam ' + fmt(g.falta) : 'Meta atingida! 🎉'}</span></div>${acoes}
+    </div>`;
+}
+async function carregarMetas(){
+  metas = await api('GET', '/api/metas');
+  document.getElementById('goalsGrid').innerHTML = metas.length ? metas.map(m=>cardMeta(m, true)).join('') : '<div class="empty">Crie sua primeira meta.</div>';
+}
+function abrirFormMeta(m){
+  editandoMeta = m ? m.id : null;
+  document.getElementById('goalFormTitle').textContent = m ? 'Editar meta' : 'Nova meta';
+  document.getElementById('goalTitulo').value = m ? m.titulo : '';
+  document.getElementById('goalIcone').value = m ? m.icone : '';
+  document.getElementById('goalAlvo').value = m ? m.valor_alvo : '';
+  document.getElementById('goalPrazo').value = m && m.prazo ? m.prazo : '';
+  msg('goalMsg', '');
+  document.getElementById('goalForm').style.display = 'block';
+}
+document.getElementById('btnNewGoal').addEventListener('click', ()=> abrirFormMeta(null));
+document.getElementById('btnCancelGoal').addEventListener('click', ()=>{ document.getElementById('goalForm').style.display='none'; });
+document.getElementById('btnSaveGoal').addEventListener('click', async ()=>{
+  const corpo = {
+    titulo: document.getElementById('goalTitulo').value.trim(),
+    icone: document.getElementById('goalIcone').value.trim() || '🎯',
+    valor_alvo: parseFloat(document.getElementById('goalAlvo').value),
+    prazo: document.getElementById('goalPrazo').value || null,
+  };
+  if(!corpo.titulo || !(corpo.valor_alvo > 0)){ msg('goalMsg', 'Informe o título e um valor alvo maior que zero.'); return; }
+  try{
+    if(editandoMeta) await api('PUT', '/api/metas/' + editandoMeta, corpo);
+    else await api('POST', '/api/metas', corpo);
+    document.getElementById('goalForm').style.display = 'none';
+    await Promise.all([carregarMetas(), carregarDashboard()]);
+  }catch(err){ msg('goalMsg', err.message); }
+});
+document.getElementById('goalsGrid').addEventListener('click', async e=>{
+  const ds = e.target.dataset;
+  try{
+    if(ds.aporte){
+      const valor = parseFloat(document.getElementById('aporteVal-' + ds.aporte).value);
+      if(!(valor > 0)) return;
+      await api('POST', `/api/metas/${ds.aporte}/aportes`, { valor, data: hojeISO() });
+    }else if(ds.delAporte){
+      const [metaId, aporteId] = ds.delAporte.split(':');
+      await api('DELETE', `/api/metas/${metaId}/aportes/${aporteId}`);
+    }else if(ds.editMeta){
+      abrirFormMeta(metas.find(m=>m.id==ds.editMeta)); return;
+    }else if(ds.delMeta){
+      const m = metas.find(m=>m.id==ds.delMeta);
+      if(!confirm(`Excluir a meta "${m.titulo}" e todos os aportes?`)) return;
+      await api('DELETE', '/api/metas/' + ds.delMeta);
+    }else return;
+    await Promise.all([carregarMetas(), carregarDashboard()]);
+  }catch(err){ alert(err.message); }
 });
 
 // ---------- Simulador ----------
@@ -870,6 +1113,36 @@ function calcSim(){
 }
 ['simValor','simAnos','simTipo'].forEach(id=>document.getElementById(id).addEventListener('input', calcSim));
 calcSim();
+
+async function carregarSimulacoes(){
+  const sims = await api('GET', '/api/simulacoes');
+  document.getElementById('simTableBody').innerHTML = sims.length ? sims.map(s=>`
+    <tr>
+      <td>${esc(s.tipo_investimento)}</td><td class="num">${fmt(s.valor_mensal)}</td><td>${s.anos} ano(s)</td>
+      <td style="text-align:right;" class="num">${fmt(s.total_investido)}</td>
+      <td style="text-align:right; color:var(--brand-dark);" class="num">${fmt(s.total_final)}</td>
+      <td><div class="actions"><button class="icon-btn danger" data-del-sim="${s.id}">Excluir</button></div></td>
+    </tr>`).join('') : '<tr><td colspan="6" class="empty">Nenhuma simulação salva.</td></tr>';
+}
+document.getElementById('btnSaveSim').addEventListener('click', async ()=>{
+  const sel = document.getElementById('simTipo');
+  const btn = document.getElementById('btnSaveSim');
+  try{
+    await api('POST', '/api/simulacoes', {
+      tipo_investimento: sel.options[sel.selectedIndex].text,
+      valor_mensal: parseFloat(document.getElementById('simValor').value),
+      anos: parseInt(document.getElementById('simAnos').value),
+      taxa_mensal: parseFloat(sel.value),
+    });
+    btn.textContent = 'Salvo ✓'; setTimeout(()=>btn.textContent='Salvar simulação', 1500);
+    await carregarSimulacoes();
+  }catch(err){ alert(err.message); }
+});
+document.getElementById('simTableBody').addEventListener('click', async e=>{
+  const id = e.target.dataset.delSim;
+  if(!id) return;
+  try{ await api('DELETE', '/api/simulacoes/' + id); await carregarSimulacoes(); }catch(err){ alert(err.message); }
+});
 
 // ---------- Jogos de azar comparator ----------
 function calcCompare(){
