@@ -20,3 +20,14 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# No SQLite as chaves estrangeiras só são verificadas se ligadas em cada conexão.
+if DATABASE_URL.startswith("sqlite"):
+    from sqlalchemy import event
+
+    @event.listens_for(engine, "connect")
+    def _ativar_foreign_keys(conexao, _):
+        cursor = conexao.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
