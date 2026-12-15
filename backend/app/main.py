@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from . import models, schemas, auth_utils, seed
 from .database import engine, get_db, Base
 from .deps import usuario_autenticado
-from .routers import categorias, transacoes, metas, simulacoes, dashboard
+from .routers import categorias, transacoes, metas, simulacoes, dashboard, orcamentos, assistente
 
 # Cria as tabelas no banco (SQLite por padrão) se ainda não existirem.
 Base.metadata.create_all(bind=engine)
@@ -15,8 +15,9 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title="FinEdu AI - API",
     description="Sprint III: autenticação (e-mail/senha). Sprint IV: CRUDs de Categorias e Transações. "
-                "Sprint V: Controle financeiro mensal, Metas com aportes e Simulador de investimentos.",
-    version="2.0.0",
+                "Sprint V: Controle financeiro mensal, Metas com aportes e Simulador de investimentos. "
+                "Sprint VI: Orçamento mensal por categoria e Assistente de IA local (Ollama).",
+    version="3.0.0",
 )
 
 # Libera o acesso do front-end (protótipo HTML / React) rodando em outra porta/origem.
@@ -116,3 +117,7 @@ app.include_router(transacoes.router)
 app.include_router(metas.router)
 app.include_router(simulacoes.router)
 app.include_router(dashboard.router)
+
+# Rotas da Sprint VI
+app.include_router(orcamentos.router)
+app.include_router(assistente.router)

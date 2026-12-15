@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Date, Float, ForeignKey
+from sqlalchemy import Column, Integer, String, DateTime, Date, Float, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .database import Base
@@ -24,6 +24,7 @@ class Usuario(Base):
     transacoes = relationship("Transacao", back_populates="usuario", cascade="all, delete-orphan")
     metas = relationship("Meta", back_populates="usuario", cascade="all, delete-orphan")
     simulacoes = relationship("SimulacaoInvestimento", back_populates="usuario", cascade="all, delete-orphan")
+    orcamentos = relationship("Orcamento", back_populates="usuario", cascade="all, delete-orphan")
 
 
 class Categoria(Base):
@@ -38,6 +39,7 @@ class Categoria(Base):
 
     usuario = relationship("Usuario", back_populates="categorias")
     transacoes = relationship("Transacao", back_populates="categoria")
+    orcamento = relationship("Orcamento", back_populates="categoria", uselist=False, cascade="all, delete-orphan")
 
 
 class Transacao(Base):
@@ -102,3 +104,18 @@ class SimulacaoInvestimento(Base):
     criado_em = Column(DateTime(timezone=True), server_default=func.now())
 
     usuario = relationship("Usuario", back_populates="simulacoes")
+
+
+class Orcamento(Base):
+    """Sprint VI: limite de gasto mensal para uma categoria de despesa (vale para todos os meses)."""
+    __tablename__ = "orcamentos"
+    __table_args__ = (UniqueConstraint("usuario_id", "categoria_id", name="uq_orcamento_categoria"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    valor_limite = Column(Float, nullable=False)
+    categoria_id = Column(Integer, ForeignKey("categorias.id", ondelete="CASCADE"), nullable=False, index=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    criado_em = Column(DateTime(timezone=True), server_default=func.now())
+
+    categoria = relationship("Categoria", back_populates="orcamento")
+    usuario = relationship("Usuario", back_populates="orcamentos")

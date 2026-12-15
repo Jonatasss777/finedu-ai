@@ -6,6 +6,8 @@ API em FastAPI + SQLAlchemy + JWT + bcrypt.
 - **Sprint IV:** CRUDs relacionados de Categorias e Transações.
 - **Sprint V:** controle financeiro mensal (dashboard), metas com aportes e simulador de investimentos.
   Modelo de dados e regras em [`docs/sprint4-5/modelo-de-dados.md`](../docs/sprint4-5/modelo-de-dados.md).
+- **Sprint VI:** orçamento mensal por categoria e Assistente de IA local com Ollama.
+  Detalhes em [`docs/sprint6/README.md`](../docs/sprint6/README.md).
 
 ## Como rodar localmente
 
@@ -40,7 +42,7 @@ export DATABASE_URL="postgresql://usuario:senha@localhost:5432/finedu_ai"
 | GET    | `/api/auth/me`      | Retorna o usuário autenticado (rota protegida)   | `200`   | `401` sem token ou token inválido/expirado |
 | POST   | `/api/auth/demo`    | Cria uma conta de demonstração com dados de exemplo | `200` | — |
 
-As rotas de `/api/categorias`, `/api/transacoes`, `/api/metas`, `/api/simulacoes` e `/api/dashboard`
+As rotas de `/api/categorias`, `/api/transacoes`, `/api/metas`, `/api/simulacoes`, `/api/dashboard`, `/api/orcamentos` e `/api/assistente`
 exigem o token e estão documentadas no Swagger (`/docs`) e no documento de modelo de dados.
 
 > Se você já tinha um `finedu.db` da Sprint III, as tabelas novas são criadas sozinhas ao subir a API.
@@ -87,7 +89,7 @@ backend/
 │   ├── main.py          # app FastAPI + rotas de autenticação (register, login, me, demo)
 │   ├── deps.py          # dependência que valida o token (usuário autenticado)
 │   ├── seed.py          # categorias padrão e dados da conta demo
-│   ├── routers/         # categorias, transacoes, metas, simulacoes, dashboard
+│   ├── routers/         # categorias, transacoes, metas, simulacoes, dashboard, orcamentos, assistente
 │   ├── models.py        # entidades do banco (SQLAlchemy)
 │   ├── schemas.py       # validação de entrada/saída (Pydantic)
 │   ├── auth_utils.py    # hash de senha (bcrypt) e geração/validação de JWT
