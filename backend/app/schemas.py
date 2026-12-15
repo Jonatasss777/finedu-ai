@@ -121,3 +121,39 @@ class SimulacaoOut(SimulacaoIn):
 
     class Config:
         from_attributes = True
+
+
+# ---------------- Sprint VI ----------------
+StatusOrcamento = Literal["ok", "atencao", "estourado"]
+
+
+class OrcamentoIn(BaseModel):
+    categoria_id: int
+    valor_limite: float = Field(gt=0)
+
+
+class OrcamentoOut(OrcamentoIn):
+    id: int
+    categoria_nome: str
+    categoria_icone: Optional[str] = None
+    mes: str
+    gasto: float
+    restante: float
+    percentual: int
+    status: StatusOrcamento
+
+
+class MensagemChat(BaseModel):
+    papel: Literal["user", "assistant"]
+    texto: str = Field(max_length=4000)
+
+
+class PerguntaAssistente(BaseModel):
+    mensagem: str = Field(min_length=1, max_length=1000)
+    historico: List[MensagemChat] = Field(default_factory=list, max_length=20)
+
+
+class RespostaAssistente(BaseModel):
+    resposta: str
+    modelo: str
+    segundos: float

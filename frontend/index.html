@@ -291,6 +291,14 @@
   .aporte-list div{ display:flex; justify-content:space-between; align-items:center; gap:6px; }
   .grid > *{ min-width:0; }
   .goal-card input{ min-width:0; }
+  /* ---- Sprint VI ---- */
+  .budget-card{ display:flex; flex-direction:column; gap:10px; }
+  .progress-fill.ok{ background:var(--brand); } .progress-fill.atencao{ background:var(--gold); } .progress-fill.estourado{ background:var(--risk); }
+  .alert-row{ display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; font-size:13.5px; }
+  .alert-row.atencao{ background:var(--gold-light); } .alert-row.estourado{ background:var(--risk-light); }
+  .msg.bot.pensando{ color:var(--text-muted); font-style:italic; }
+  .msg.bot.erro{ background:var(--risk-light); color:var(--risk); }
+  .msg.bot p{ margin:0 0 8px; } .msg.bot p:last-child{ margin:0; } .msg.bot ul{ margin:4px 0 8px 18px; padding:0; }
   .month-pick{ padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font-family:inherit; }
 </style>
 </head>
@@ -371,6 +379,7 @@
     <div class="nav-list" id="navList">
       <button class="nav-item active" data-screen="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4v8H3zM10 6h4v14h-4zM17 3h4v17h-4z"/></svg><span>Painel</span></button>
       <button class="nav-item" data-screen="financeiro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M16 15h2.5"/></svg><span>Financeiro</span></button>
+      <button class="nav-item" data-screen="orcamentos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Orçamentos</span></button>
       <button class="nav-item" data-screen="metas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Metas</span></button>
       <button class="nav-item" data-screen="simulador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16M8 15l3-4 3 3 5-7"/></svg><span>Simulador</span></button>
       <button class="nav-item" data-screen="educacao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5.5C4.5 4.5 7 4 9 4.5c1.4.3 2.4 1 3 1.8.6-.8 1.6-1.5 3-1.8 2-.5 4.5 0 6 1v13c-1.5-1-4-1.5-6-1-1.4.3-2.4 1-3 1.8-.6-.8-1.6-1.5-3-1.8-2-.5-4.5 0-6 1z"/></svg><span>Educação</span></button>
@@ -414,6 +423,13 @@
           </div>
           <button class="btn btn-ghost" data-goto="jogos" style="align-self:flex-start;">Ver simulação completa</button>
         </div>
+      </div>
+      <div class="card" style="margin-top:16px;" id="dashAlertasCard">
+        <div class="row-between" style="margin-bottom:12px;">
+          <h3 style="margin:0;">Alertas de orçamento</h3>
+          <button class="btn btn-ghost" data-goto="orcamentos">Ver orçamentos</button>
+        </div>
+        <div id="dashAlertas" style="display:flex; flex-direction:column; gap:8px;"></div>
       </div>
       <div class="card" style="margin-top:16px;">
         <div class="row-between" style="margin-bottom:14px;">
@@ -478,6 +494,34 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- ORÇAMENTOS (Sprint VI) -->
+    <section class="screen" id="screen-orcamentos">
+      <div class="page-head"><h1>Orçamento mensal</h1><p>Defina quanto quer gastar por categoria e veja, mês a mês, se está dentro do limite.</p></div>
+      <div class="row-between" style="margin-bottom:16px;">
+        <label style="font-size:13px; color:var(--text-muted);">Mês <input type="month" id="orcMes" class="month-pick"></label>
+        <button class="btn btn-primary" id="btnNewOrc">+ Novo orçamento</button>
+      </div>
+      <div class="grid grid-4" style="margin-bottom:16px;">
+        <div class="card stat"><span class="label">Limite total</span><span class="value num" id="orcTotLimite">R$ 0</span></div>
+        <div class="card stat"><span class="label">Gasto nas categorias</span><span class="value num" id="orcTotGasto">R$ 0</span></div>
+        <div class="card stat"><span class="label">Ainda pode gastar</span><span class="value num" id="orcTotRestante">R$ 0</span></div>
+        <div class="card stat"><span class="label">Categorias em alerta</span><span class="value num" id="orcTotAlerta">0</span><span class="delta down">80% ou mais do limite</span></div>
+      </div>
+      <div class="card" id="orcForm" style="display:none; margin-bottom:16px;">
+        <h3 id="orcFormTitle" style="margin-top:0;">Novo orçamento</h3>
+        <div class="form-grid" style="grid-template-columns:2fr 1fr;">
+          <div class="field"><label>Categoria de despesa</label><select id="orcCat"></select></div>
+          <div class="field"><label>Limite por mês (R$)</label><input id="orcLimite" type="number" step="0.01" min="0" placeholder="0,00"></div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button class="btn btn-primary" id="btnSaveOrc">Salvar</button>
+          <button class="btn btn-ghost" id="btnCancelOrc">Cancelar</button>
+        </div>
+        <p class="form-msg" id="orcMsg"></p>
+      </div>
+      <div class="grid grid-3" id="orcGrid"></div>
     </section>
 
     <!-- METAS -->
@@ -619,14 +663,15 @@
     <section class="screen" id="screen-chat">
       <div class="page-head"><h1>Assistente FinEdu</h1><p>Tire dúvidas sobre investimentos, juros e riscos com a IA local do app.</p></div>
       <div class="chat-wrap">
-        <div class="chat-head"><span class="dot"></span><strong style="font-size:13.5px;">Assistente FinEdu</strong><span style="font-size:11.5px; color:var(--text-muted); margin-left:auto;">rodando localmente (Ollama)</span></div>
+        <div class="chat-head"><span class="dot"></span><strong style="font-size:13.5px;">Assistente FinEdu</strong><span style="font-size:11.5px; color:var(--text-muted); margin-left:auto;"><span id="iaStatus">verificando IA local...</span></span></div>
         <div class="chat-body" id="chatBody">
-          <div class="msg bot">Oi! Sou o assistente do FinEdu AI. Pode perguntar sobre juros, renda fixa, ações ou como sair das apostas e começar a investir.</div>
+          <div class="msg bot">Oi! Sou o assistente do FinEdu AI. Rodo direto no seu computador, sem enviar seus dados para a internet. Pode perguntar sobre juros, renda fixa, ações, ou pedir para eu analisar seus gastos do mês.</div>
         </div>
         <div class="quick-qs">
           <button class="quick-q" data-q="O que é CDI?">O que é CDI?</button>
           <button class="quick-q" data-q="Vale a pena investir em ações?">Vale a pena investir em ações?</button>
           <button class="quick-q" data-q="Como funciona a reserva de emergência?">Reserva de emergência</button>
+          <button class="quick-q" data-q="Analise meus gastos deste mês e me dê 3 dicas para economizar.">Analise meus gastos</button>
         </div>
         <div class="chat-input">
           <input id="chatInput" placeholder="Digite sua pergunta...">
@@ -859,8 +904,8 @@ function msg(id, texto){ const el = document.getElementById(id); el.textContent 
 
 async function carregarTudo(){
   try{
-    await Promise.all([carregarCategorias(), carregarMetas(), carregarSimulacoes()]);
-    await Promise.all([carregarTransacoes(), carregarDashboard()]);
+    await Promise.all([carregarCategorias(), carregarMetas(), carregarSimulacoes(), verificarIA()]);
+    await Promise.all([carregarTransacoes(), carregarDashboard(), carregarOrcamentos()]);
   }catch(err){ alertaErro(err); }
 }
 function alertaErro(err){ console.error(err); }
@@ -885,6 +930,9 @@ async function carregarDashboard(){
       ]},
     options:{ responsive:true, plugins:{legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}}}, scales:{ y:{ grid:{color:'#DCE3DB'} }, x:{ grid:{display:false} } } }
   });
+  document.getElementById('dashAlertas').innerHTML = d.alertas_orcamento.length
+    ? d.alertas_orcamento.map(o=>`<div class="alert-row ${o.status}"><span>${esc(o.categoria_icone)}</span><span style="flex:1;"><strong>${esc(o.categoria_nome)}</strong>: ${o.status==='estourado' ? 'passou ' + fmt2(-o.restante) + ' do limite' : 'já usou ' + o.percentual + '% do limite'}</span><span class="num">${fmt(o.gasto)} / ${fmt(o.valor_limite)}</span></div>`).join('')
+    : '<div class="empty">Nenhuma categoria perto do limite este mês. 👏</div>';
   document.getElementById('dashGoals').innerHTML = d.metas.length ? d.metas.map(m=>cardMeta(m, false)).join('') : '<div class="empty">Nenhuma meta ainda.</div>';
 }
 
@@ -1006,7 +1054,7 @@ document.getElementById('btnSaveTx').addEventListener('click', async ()=>{
     if(editandoTransacao) await api('PUT', '/api/transacoes/' + editandoTransacao, corpo);
     else await api('POST', '/api/transacoes', corpo);
     document.getElementById('txForm').style.display = 'none';
-    await Promise.all([carregarTransacoes(), carregarCategorias(), carregarDashboard()]);
+    await Promise.all([carregarTransacoes(), carregarCategorias(), carregarDashboard(), carregarOrcamentos()]);
   }catch(err){ msg('txMsg', err.message); }
 });
 document.getElementById('txTableBody').addEventListener('click', async e=>{
@@ -1015,7 +1063,7 @@ document.getElementById('txTableBody').addEventListener('click', async e=>{
   if(del){
     const t = transacoes.find(t=>t.id==del);
     if(!confirm(`Excluir "${t.descricao}" (${fmt2(t.valor)})?`)) return;
-    try{ await api('DELETE', '/api/transacoes/' + del); await Promise.all([carregarTransacoes(), carregarCategorias(), carregarDashboard()]); }
+    try{ await api('DELETE', '/api/transacoes/' + del); await Promise.all([carregarTransacoes(), carregarCategorias(), carregarDashboard(), carregarOrcamentos()]); }
     catch(err){ alert(err.message); }
   }
 });
@@ -1208,29 +1256,103 @@ function renderQuiz(){
 }
 renderQuiz();
 
-// ---------- Chat ----------
-const answers = {
-  'cdi': 'CDI é a taxa que os bancos usam para emprestar dinheiro entre si. Muitos investimentos de renda fixa, como CDBs, rendem um percentual do CDI — por isso ele é uma referência tão usada no Brasil.',
-  'ações': 'Investir em ações pode valer a pena para objetivos de longo prazo, já que historicamente rendem mais que a renda fixa — mas o valor oscila bastante no curto prazo. O ideal é começar com pouco e diversificar.',
-  'reserva': 'A reserva de emergência é um valor guardado em um investimento de fácil resgate, para cobrir de 3 a 6 meses de despesas caso algo imprevisto aconteça, como perda de renda.',
-};
-function botReply(text){
-  const t = text.toLowerCase();
-  if(t.includes('cdi')) return answers.cdi;
-  if(t.includes('ações') || t.includes('acoes')) return answers['ações'];
-  if(t.includes('reserva')) return answers.reserva;
-  return 'Essa é uma ótima pergunta. No app final, essa resposta viria do modelo de IA local (Ollama), treinado para focar em educação financeira.';
+// ---------- Orçamento mensal (Sprint VI) ----------
+let orcamentos = [];
+let editandoOrcamento = null;
+const ROTULO_STATUS = {ok:['chip-brand','Dentro do limite'], atencao:['chip-gold','Atenção'], estourado:['chip-risk','Estourou']};
+document.getElementById('orcMes').value = mesAtual();
+document.getElementById('orcMes').addEventListener('change', ()=>carregarOrcamentos().catch(alertaErro));
+async function carregarOrcamentos(){
+  orcamentos = await api('GET', '/api/orcamentos?mes=' + (document.getElementById('orcMes').value || mesAtual()));
+  const soma = k => orcamentos.reduce((a,o)=>a+o[k], 0);
+  document.getElementById('orcTotLimite').textContent = fmt(soma('valor_limite'));
+  document.getElementById('orcTotGasto').textContent = fmt(soma('gasto'));
+  const restante = soma('valor_limite') - soma('gasto');
+  document.getElementById('orcTotRestante').textContent = fmt(restante);
+  document.getElementById('orcTotRestante').style.color = restante < 0 ? 'var(--risk)' : '';
+  document.getElementById('orcTotAlerta').textContent = orcamentos.filter(o=>o.status!=='ok').length;
+  document.getElementById('orcGrid').innerHTML = orcamentos.length ? orcamentos.map(o=>{
+    const [chip, rotulo] = ROTULO_STATUS[o.status];
+    return `<div class="card budget-card">
+      <div class="goal-top"><div class="goal-icon">${esc(o.categoria_icone)}</div><div style="flex:1;"><h3 style="margin:0;">${esc(o.categoria_nome)}</h3><div class="num" style="font-size:13px;color:var(--text-muted);">${fmt2(o.gasto)} de ${fmt2(o.valor_limite)}</div></div><span class="chip ${chip}">${rotulo}</span></div>
+      <div class="progress-track"><div class="progress-fill ${o.status}" style="width:${Math.min(100, o.percentual)}%;"></div></div>
+      <div class="goal-meta"><span>${o.percentual}%</span><span>${o.restante >= 0 ? 'Restam ' + fmt2(o.restante) : 'Passou ' + fmt2(-o.restante)}</span></div>
+      <div class="actions"><button class="icon-btn" data-edit-orc="${o.id}">Editar</button><button class="icon-btn danger" data-del-orc="${o.id}">Excluir</button></div>
+    </div>`;}).join('') : '<div class="empty">Nenhum orçamento ainda. Crie um para uma categoria de despesa.</div>';
 }
-function sendMsg(text){
-  if(!text.trim()) return;
+function abrirFormOrcamento(o){
+  editandoOrcamento = o ? o.id : null;
+  const usadas = orcamentos.filter(x=>!o || x.id!==o.id).map(x=>x.categoria_id);
+  const opcoes = categorias.filter(c=>c.tipo==='despesa' && !usadas.includes(c.id));
+  document.getElementById('orcCat').innerHTML = opcoes.map(c=>`<option value="${c.id}">${esc(c.icone)} ${esc(c.nome)}</option>`).join('');
+  if(o) document.getElementById('orcCat').value = o.categoria_id;
+  document.getElementById('orcLimite').value = o ? o.valor_limite : '';
+  document.getElementById('orcFormTitle').textContent = o ? 'Editar orçamento' : 'Novo orçamento';
+  msg('orcMsg', opcoes.length ? '' : 'Todas as categorias de despesa já têm orçamento.');
+  document.getElementById('orcForm').style.display = 'block';
+}
+document.getElementById('btnNewOrc').addEventListener('click', ()=>abrirFormOrcamento(null));
+document.getElementById('btnCancelOrc').addEventListener('click', ()=>{ document.getElementById('orcForm').style.display='none'; });
+document.getElementById('btnSaveOrc').addEventListener('click', async ()=>{
+  const corpo = { categoria_id: parseInt(document.getElementById('orcCat').value), valor_limite: parseFloat(document.getElementById('orcLimite').value) };
+  if(!corpo.categoria_id || !(corpo.valor_limite > 0)){ msg('orcMsg', 'Escolha a categoria e um limite maior que zero.'); return; }
+  try{
+    if(editandoOrcamento) await api('PUT', '/api/orcamentos/' + editandoOrcamento, corpo);
+    else await api('POST', '/api/orcamentos', corpo);
+    document.getElementById('orcForm').style.display = 'none';
+    await Promise.all([carregarOrcamentos(), carregarDashboard()]);
+  }catch(err){ msg('orcMsg', err.message); }
+});
+document.getElementById('orcGrid').addEventListener('click', async e=>{
+  const ed = e.target.dataset.editOrc, del = e.target.dataset.delOrc;
+  if(ed) abrirFormOrcamento(orcamentos.find(o=>o.id==ed));
+  if(del && confirm('Excluir este orçamento?')){
+    try{ await api('DELETE', '/api/orcamentos/' + del); await Promise.all([carregarOrcamentos(), carregarDashboard()]); }
+    catch(err){ alert(err.message); }
+  }
+});
+
+// ---------- Assistente FinEdu: IA local com Ollama (Sprint VI) ----------
+let historicoChat = [];
+async function verificarIA(){
+  const el = document.getElementById('iaStatus');
+  try{
+    const s = await api('GET', '/api/assistente/status');
+    el.textContent = s.online && s.modelo_instalado ? `IA local ativa · ${s.modelo} (Ollama)` : (s.dica || 'IA local indisponível');
+    el.style.color = s.online && s.modelo_instalado ? '' : 'var(--risk)';
+  }catch(err){ el.textContent = 'API fora do ar'; el.style.color = 'var(--risk)'; }
+}
+function formatarResposta(texto){
+  // Markdown simples: **negrito**, listas com "-" ou "1." e parágrafos
+  const linhas = esc(texto).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split('\n');
+  let html = '', lista = false;
+  for(const l of linhas){
+    const item = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if(item){ if(!lista){ html += '<ul>'; lista = true; } html += `<li>${item[1]}</li>`; continue; }
+    if(lista){ html += '</ul>'; lista = false; }
+    if(l.trim()) html += `<p>${l}</p>`;
+  }
+  return html + (lista ? '</ul>' : '');
+}
+let chatOcupado = false;
+async function sendMsg(text){
+  if(!text.trim() || chatOcupado) return;
+  chatOcupado = true;
   const body = document.getElementById('chatBody');
-  body.innerHTML += `<div class="msg user">${text}</div>`;
+  body.insertAdjacentHTML('beforeend', `<div class="msg user">${esc(text)}</div>`);
+  body.insertAdjacentHTML('beforeend', '<div class="msg bot pensando" id="chatPensando">Pensando no seu computador...</div>');
   body.scrollTop = body.scrollHeight;
-  document.getElementById('chatInput').value='';
-  setTimeout(()=>{
-    body.innerHTML += `<div class="msg bot">${botReply(text)}</div>`;
+  document.getElementById('chatInput').value = '';
+  try{
+    const r = await api('POST', '/api/assistente/chat', { mensagem: text, historico: historicoChat.slice(-10) });
+    historicoChat.push({papel:'user', texto:text}, {papel:'assistant', texto:r.resposta});
+    document.getElementById('chatPensando').outerHTML = `<div class="msg bot">${formatarResposta(r.resposta)}<div style="font-size:11px; color:var(--text-muted); margin-top:6px;">${esc(r.modelo)} · ${r.segundos}s · rodou localmente</div></div>`;
+  }catch(err){
+    document.getElementById('chatPensando').outerHTML = `<div class="msg bot erro">${esc(err.message)}</div>`;
+  }finally{
+    chatOcupado = false;
     body.scrollTop = body.scrollHeight;
-  }, 500);
+  }
 }
 document.getElementById('btnSend').addEventListener('click', ()=> sendMsg(document.getElementById('chatInput').value));
 document.getElementById('chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter') sendMsg(e.target.value); });

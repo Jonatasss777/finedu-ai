@@ -8,6 +8,7 @@ from .. import models
 from ..database import get_db
 from ..deps import usuario_autenticado
 from .metas import para_saida as meta_para_saida
+from .orcamentos import listar_do_usuario as listar_orcamentos
 
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
@@ -52,4 +53,6 @@ def resumo(mes: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"), db: Sessi
         "despesas_por_categoria": despesas_por_categoria,
         "fluxo_6_meses": fluxo,
         "metas": [meta_para_saida(x) for x in metas[:3]],
+        # Sprint VI: orçamentos que passaram de 80% ou estouraram no mês
+        "alertas_orcamento": [o for o in listar_orcamentos(db, usuario, ano, m) if o.status != "ok"],
     }
