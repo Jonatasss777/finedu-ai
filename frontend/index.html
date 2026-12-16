@@ -7,7 +7,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<!-- Chart.js fica dentro do projeto (frontend/vendor), assim o sistema funciona sem internet -->
+<script src="vendor/chart.umd.min.js"></script>
+<script>
+  // Se o Chart.js não carregar, os gráficos ficam vazios mas o resto do sistema continua funcionando.
+  if(!window.Chart){
+    console.warn('Chart.js não carregou; gráficos desativados.');
+    window.Chart = function(){ return { destroy(){}, resize(){}, update(){}, data:{ labels:[], datasets:[{data:[]},{data:[]}] } }; };
+  }
+</script>
 <style>
   :root{
     --ink:#132A20; --bg:#EFF3EC; --surface:#FFFFFF; --surface-2:#F5F8F3;
@@ -189,7 +197,8 @@
   .msg.bot{ background:var(--surface-2); align-self:flex-start; border-bottom-left-radius:4px; }
   .msg.user{ background:var(--brand); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
   .quick-qs{ display:flex; gap:8px; flex-wrap:wrap; padding:0 18px 14px; }
-  .quick-q{ font-size:12.5px; padding:7px 12px; border-radius:100px; border:1px solid var(--border); background:var(--surface); cursor:pointer; }
+  .quick-q{ font-size:12.5px; padding:7px 12px; border-radius:100px; border:1px solid var(--border); background:var(--surface); color:var(--text); cursor:pointer; font-family:inherit; }
+  .quick-q:hover{ background:var(--surface-2); }
   .chat-input{ display:flex; gap:10px; padding:14px 18px; border-top:1px solid var(--border); }
   .chat-input input{ flex:1; padding:11px 14px; border-radius:10px; border:1px solid var(--border); font-size:14px; font-family:inherit; background:var(--surface); color:var(--text); }
 
@@ -675,7 +684,7 @@
         </div>
         <div class="chat-input">
           <input id="chatInput" placeholder="Digite sua pergunta...">
-          <button class="btn btn-primary" id="btnSend">Enviar</button>
+          <button type="button" class="btn btn-primary" id="btnSend">Enviar</button>
         </div>
       </div>
     </section>
@@ -1335,27 +1344,68 @@ function formatarResposta(texto){
   return html + (lista ? '</ul>' : '');
 }
 let chatOcupado = false;
-async function sendMsg(text){
-  if(!text.trim() || chatOcupado) return;
-  chatOcupado = true;
+function bolhaChat(classe, html){
   const body = document.getElementById('chatBody');
-  body.insertAdjacentHTML('beforeend', `<div class="msg user">${esc(text)}</div>`);
-  body.insertAdjacentHTML('beforeend', '<div class="msg bot pensando" id="chatPensando">Pensando no seu computador...</div>');
+  const el = document.createElement('div');
+  el.className = 'msg ' + classe;
+  el.innerHTML = html;
+  body.appendChild(el);
   body.scrollTop = body.scrollHeight;
+  return el;
+}
+async function sendMsg(text){
+  text = (text || '').trim();
+  if(!text) return;
+  if(chatOcupado){ bolhaChat('bot pensando', 'Espere eu terminar a resposta anterior 🙂'); return; }
+  chatOcupado = true;
+  const btn = document.getElementById('btnSend');
+  btn.disabled = true; btn.textContent = 'Gerando...';
+  const body = document.getElementById('chatBody');
+  bolhaChat('user', esc(text));
+  const bolha = bolhaChat('bot pensando', 'Pensando no seu computador... (a primeira resposta pode levar até 1 minuto enquanto o modelo carrega)');
   document.getElementById('chatInput').value = '';
+  const inicio = performance.now();
   try{
-    const r = await api('POST', '/api/assistente/chat', { mensagem: text, historico: historicoChat.slice(-10) });
-    historicoChat.push({papel:'user', texto:text}, {papel:'assistant', texto:r.resposta});
-    document.getElementById('chatPensando').outerHTML = `<div class="msg bot">${formatarResposta(r.resposta)}<div style="font-size:11px; color:var(--text-muted); margin-top:6px;">${esc(r.modelo)} · ${r.segundos}s · rodou localmente</div></div>`;
+    // Streaming: a resposta aparece aos poucos, conforme o modelo local vai gerando.
+    const headers = { 'Content-Type': 'application/json' };
+    if(authToken) headers['Authorization'] = 'Bearer ' + authToken;
+    let resposta;
+    try{
+      resposta = await fetch(API_BASE + '/api/assistente/chat/stream', { method:'POST', headers,
+        body: JSON.stringify({ mensagem: text, historico: historicoChat.slice(-10) }) });
+    }catch(erroDeRede){
+      throw new Error('Não foi possível conectar à API em ' + API_BASE + '. Confirme se o backend está rodando.');
+    }
+    if(!resposta.ok){
+      const dados = await resposta.json().catch(()=>({}));
+      throw new Error(typeof dados.detail === 'string' ? dados.detail : 'Erro ' + resposta.status + ' ao falar com a IA local.');
+    }
+    const leitor = resposta.body.getReader(), decoder = new TextDecoder();
+    let completo = '';
+    while(true){
+      const { value, done } = await leitor.read();
+      if(done) break;
+      completo += decoder.decode(value, { stream:true });
+      bolha.classList.remove('pensando');
+      bolha.innerHTML = formatarResposta(completo);
+      body.scrollTop = body.scrollHeight;
+    }
+    if(!completo.trim()) throw new Error('O modelo não devolveu resposta. Tente de novo.');
+    historicoChat.push({papel:'user', texto:text}, {papel:'assistant', texto:completo});
+    const modelo = resposta.headers.get('X-Modelo') || 'modelo local';
+    bolha.innerHTML = formatarResposta(completo) + `<div style="font-size:11px; color:var(--text-muted); margin-top:6px;">${esc(modelo)} · ${((performance.now()-inicio)/1000).toFixed(1)}s · rodou localmente</div>`;
   }catch(err){
-    document.getElementById('chatPensando').outerHTML = `<div class="msg bot erro">${esc(err.message)}</div>`;
+    console.error('[Assistente]', err);
+    bolha.className = 'msg bot erro';
+    bolha.textContent = err.message || String(err);
   }finally{
     chatOcupado = false;
+    btn.disabled = false; btn.textContent = 'Enviar';
     body.scrollTop = body.scrollHeight;
   }
 }
 document.getElementById('btnSend').addEventListener('click', ()=> sendMsg(document.getElementById('chatInput').value));
-document.getElementById('chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter') sendMsg(e.target.value); });
+document.getElementById('chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); sendMsg(e.target.value); } });
 document.querySelectorAll('.quick-q').forEach(b=> b.addEventListener('click', ()=> sendMsg(b.dataset.q)));
 </script>
 </body>

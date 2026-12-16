@@ -51,6 +51,10 @@ Depois disso o assistente funciona **com a internet desligada**.
 |---|---|---|
 | GET | `/api/assistente/status` | Diz se o Ollama está no ar e se o modelo já foi baixado |
 | POST | `/api/assistente/chat` | `{ "mensagem": "...", "historico": [{"papel":"user","texto":"..."}] }` → `{ "resposta", "modelo", "segundos" }` |
+| POST | `/api/assistente/chat/stream` | Mesmo corpo; devolve a resposta aos poucos (texto puro), usado pela tela para mostrar o texto enquanto o modelo gera |
+
+Quando o status confirma que o modelo está instalado, a API já carrega o modelo na memória em segundo plano
+(`keep_alive` de 30 minutos), para a primeira pergunta não demorar tanto.
 
 Variáveis de ambiente: `OLLAMA_URL` (padrão `http://localhost:11434`), `OLLAMA_MODEL` (padrão `qwen2.5:3b`),
 `OLLAMA_TIMEOUT` (padrão 180 s).

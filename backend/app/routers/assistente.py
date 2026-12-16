@@ -5,12 +5,14 @@ um modelo de linguagem aberto (padrão: qwen2.5:3b) no próprio computador.
 """
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.request
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -32,6 +34,8 @@ Regras:
 - Use os dados do usuário abaixo quando a pergunta for sobre a vida financeira dele. Cite valores em reais.
 - Desencoraje apostas e jogos de azar e mostre a alternativa de investir.
 - Não recomende um produto ou corretora específica e lembre que é conteúdo educativo, não recomendação de investimento.
+- Você NÃO tem acesso à internet nem a cotações em tempo real. Se perguntarem preço de ações, dólar ou taxas de hoje,
+  diga isso e explique onde consultar (site da B3, Tesouro Direto, Banco Central) e como interpretar o dado.
 - Se não souber, diga que não sabe. Nunca invente dados do usuário."""
 
 
@@ -74,6 +78,31 @@ def contexto_do_usuario(db: Session, usuario: models.Usuario) -> str:
     return "\n".join(linhas)
 
 
+_aquecendo = threading.Event()
+
+
+def _aquecer_modelo():
+    """Carrega o modelo na memória em segundo plano, para a primeira pergunta não demorar tanto."""
+    if _aquecendo.is_set():
+        return
+    _aquecendo.set()
+
+    def carregar():
+        try:
+            _pedir_ollama("/api/generate", {"model": OLLAMA_MODEL, "keep_alive": "30m"}, timeout=TIMEOUT_SEGUNDOS)
+        except Exception:
+            _aquecendo.clear()
+    threading.Thread(target=carregar, daemon=True).start()
+
+
+def _montar_mensagens(pergunta: schemas.PerguntaAssistente, db: Session, usuario: models.Usuario) -> list:
+    mensagens = [{"role": "system",
+                  "content": INSTRUCOES + "\n\nDados do usuário:\n" + contexto_do_usuario(db, usuario)}]
+    mensagens += [{"role": m.papel, "content": m.texto} for m in pergunta.historico[-10:]]
+    mensagens.append({"role": "user", "content": pergunta.mensagem})
+    return mensagens
+
+
 @router.get("/status")
 def status_ia():
     """Diz se o Ollama está rodando e se o modelo configurado já foi baixado."""
@@ -83,6 +112,8 @@ def status_ia():
         return {"online": False, "modelo": OLLAMA_MODEL, "modelo_instalado": False,
                 "dica": f"Inicie o Ollama (ollama serve) e baixe o modelo: ollama pull {OLLAMA_MODEL}"}
     instalado = any(m == OLLAMA_MODEL or m.split(":")[0] == OLLAMA_MODEL for m in modelos)
+    if instalado:
+        _aquecer_modelo()
     return {"online": True, "modelo": OLLAMA_MODEL, "modelo_instalado": instalado, "modelos_disponiveis": modelos,
             "dica": None if instalado else f"Baixe o modelo com: ollama pull {OLLAMA_MODEL}"}
 
@@ -92,15 +123,11 @@ def status_ia():
 def conversar(pergunta: schemas.PerguntaAssistente, db: Session = Depends(get_db),
               usuario: models.Usuario = Depends(usuario_autenticado)):
     """Envia a pergunta ao modelo local junto com o resumo financeiro do usuário e devolve a resposta."""
-    mensagens = [{"role": "system",
-                  "content": INSTRUCOES + "\n\nDados do usuário:\n" + contexto_do_usuario(db, usuario)}]
-    mensagens += [{"role": m.papel, "content": m.texto} for m in pergunta.historico[-10:]]
-    mensagens.append({"role": "user", "content": pergunta.mensagem})
-
+    mensagens = _montar_mensagens(pergunta, db, usuario)
     inicio = time.perf_counter()
     try:
         resultado = _pedir_ollama("/api/chat", {"model": OLLAMA_MODEL, "messages": mensagens, "stream": False,
-                                                "options": {"temperature": 0.3}}, timeout=TIMEOUT_SEGUNDOS)
+                                                "keep_alive": "30m", "options": {"temperature": 0.3}}, timeout=TIMEOUT_SEGUNDOS)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             raise HTTPException(503, f"O modelo {OLLAMA_MODEL} não está instalado. Rode: ollama pull {OLLAMA_MODEL}")
@@ -112,3 +139,46 @@ def conversar(pergunta: schemas.PerguntaAssistente, db: Session = Depends(get_db
         raise HTTPException(503, "O modelo não devolveu resposta. Tente de novo.")
     return schemas.RespostaAssistente(resposta=resposta, modelo=OLLAMA_MODEL,
                                       segundos=round(time.perf_counter() - inicio, 1))
+
+
+@router.post("/chat/stream", responses={503: {"model": schemas.ErrorOut}})
+def conversar_streaming(pergunta: schemas.PerguntaAssistente, db: Session = Depends(get_db),
+                        usuario: models.Usuario = Depends(usuario_autenticado)):
+    """Igual ao /chat, mas devolve a resposta aos poucos (texto puro), conforme o modelo vai gerando.
+
+    Em CPU o modelo gera algumas palavras por segundo; com streaming o usuário vê a resposta aparecendo
+    em vez de esperar tudo ficar pronto.
+    """
+    corpo = json.dumps({"model": OLLAMA_MODEL, "messages": _montar_mensagens(pergunta, db, usuario),
+                        "stream": True, "keep_alive": "30m", "options": {"temperature": 0.3}}).encode()
+    req = urllib.request.Request(OLLAMA_URL + "/api/chat", data=corpo,
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        resp = urllib.request.urlopen(req, timeout=TIMEOUT_SEGUNDOS)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise HTTPException(503, f"O modelo {OLLAMA_MODEL} não está instalado. Rode: ollama pull {OLLAMA_MODEL}")
+        raise HTTPException(503, f"O Ollama respondeu com erro {e.code}.")
+    except (urllib.error.URLError, OSError):
+        raise HTTPException(503, "A IA local está desligada. Abra um terminal e rode: ollama serve")
+
+    def gerar():
+        try:
+            with resp:
+                for linha in resp:
+                    if not linha.strip():
+                        continue
+                    parte = json.loads(linha)
+                    if parte.get("error"):
+                        yield f"\n[Erro do Ollama: {parte['error']}]"
+                        return
+                    texto = (parte.get("message") or {}).get("content", "")
+                    if texto:
+                        yield texto
+                    if parte.get("done"):
+                        return
+        except (OSError, ValueError) as e:
+            yield f"\n[A resposta foi interrompida: {e}]"
+
+    return StreamingResponse(gerar(), media_type="text/plain; charset=utf-8",
+                             headers={"X-Modelo": OLLAMA_MODEL, "Access-Control-Expose-Headers": "X-Modelo"})
