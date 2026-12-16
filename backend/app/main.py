@@ -111,6 +111,30 @@ def meu_perfil(usuario: models.Usuario = Depends(usuario_autenticado)):
     return usuario
 
 
+@app.put("/api/auth/me", response_model=schemas.UsuarioOut, tags=["Autenticação"])
+def atualizar_perfil(dados: schemas.UsuarioUpdate, db: Session = Depends(get_db),
+                     usuario: models.Usuario = Depends(usuario_autenticado)):
+    """Atualiza nome, telefone, data de nascimento e perfil de investidor (tela Perfil)."""
+    usuario.nome = dados.nome.strip()
+    usuario.telefone = (dados.telefone or "").strip() or None
+    usuario.data_nascimento = (dados.data_nascimento or "").strip() or None
+    usuario.perfil_investidor = dados.perfil_investidor
+    db.commit()
+    db.refresh(usuario)
+    return usuario
+
+
+@app.put("/api/auth/senha", status_code=status.HTTP_204_NO_CONTENT,
+         responses={400: {"model": schemas.ErrorOut}}, tags=["Autenticação"])
+def trocar_senha(dados: schemas.TrocaSenha, db: Session = Depends(get_db),
+                 usuario: models.Usuario = Depends(usuario_autenticado)):
+    """Troca a senha: confere a senha atual e grava o hash bcrypt da nova."""
+    if not auth_utils.verificar_senha(dados.senha_atual, usuario.senha_hash):
+        raise HTTPException(status_code=400, detail="A senha atual está incorreta.")
+    usuario.senha_hash = auth_utils.hash_senha(dados.nova_senha)
+    db.commit()
+
+
 # Rotas das Sprints IV e V
 app.include_router(categorias.router)
 app.include_router(transacoes.router)

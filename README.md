@@ -5,7 +5,7 @@ organizar a vida financeira e mostrar, na prática, o risco das apostas frente a
 
 Projeto da disciplina de **Análise e Projeto de Sistemas** (Ciência da Computação).
 
-## Funcionalidades previstas
+## Funcionalidades
 
 - Controle financeiro (receitas e despesas)
 - Metas financeiras
@@ -21,7 +21,7 @@ Projeto da disciplina de **Análise e Projeto de Sistemas** (Ciência da Computa
 ```
 finedu-ai/
 ├── backend/          # API em FastAPI + SQLAlchemy (auth, CRUDs e regras de negócio)
-├── frontend/         # Protótipo navegável em HTML (index.html)
+├── frontend/         # Interface web em HTML/JS (index.html + Chart.js local em vendor/)
 └── docs/
     ├── prototipos/   # Telas do protótipo (login, cadastro, dashboard, financeiro, simulador, perfil)
     ├── sprint2/      # Documento de Visão do Produto, Backlog e apresentação
@@ -41,6 +41,8 @@ finedu-ai/
 | VI     | Assistente de IA rodando localmente com Ollama e orçamento mensal por categoria com alertas | [`docs/sprint6/README.md`](docs/sprint6/README.md) |
 
 ## Como rodar
+
+Requer **Python 3.10+**.
 
 ```bash
 cd backend

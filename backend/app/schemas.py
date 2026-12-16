@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
-from typing import Optional
+from typing import Literal, Optional
 
 
 class UsuarioCreate(BaseModel):
@@ -26,6 +26,18 @@ class UsuarioOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class UsuarioUpdate(BaseModel):
+    nome: str = Field(min_length=2, max_length=120)
+    telefone: Optional[str] = Field(default=None, max_length=20)
+    data_nascimento: Optional[str] = Field(default=None, max_length=10)
+    perfil_investidor: Literal["Conservador", "Moderado", "Arrojado"] = "Moderado"
+
+
+class TrocaSenha(BaseModel):
+    senha_atual: str
+    nova_senha: str = Field(min_length=6, max_length=72)
 
 
 class TokenOut(BaseModel):

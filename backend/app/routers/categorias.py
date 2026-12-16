@@ -63,6 +63,9 @@ def atualizar(categoria_id: int, dados: schemas.CategoriaIn, db: Session = Depen
     if dados.tipo != cat.tipo and cat.transacoes:
         raise HTTPException(status_code=400,
                             detail="Não é possível mudar o tipo de uma categoria que já tem transações.")
+    if dados.tipo != "despesa" and cat.orcamento:
+        raise HTTPException(status_code=400,
+                            detail="Esta categoria tem um orçamento. Exclua o orçamento antes de mudar o tipo.")
     cat.nome, cat.tipo, cat.icone = dados.nome.strip(), dados.tipo, dados.icone or cat.icone
     db.commit()
     db.refresh(cat)

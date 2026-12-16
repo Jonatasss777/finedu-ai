@@ -68,6 +68,6 @@ def popular_conta_demo(db: Session, usuario: models.Usuario) -> None:
                                         total_final=round(sum(300 * 1.008 ** k for k in range(60)), 2),
                                         usuario_id=usuario.id))
 
-    # Sprint VI: orçamentos de exemplo (um tranquilo, um em atenção e um estourado no mês atual)
+    # Sprint VI: orçamentos de exemplo. A partir do dia 12 do mês, Alimentação aparece estourado e Transporte em atenção
     for cat, limite in (("Alimentação", 450), ("Transporte", 250), ("Lazer", 300), ("Moradia", 1600)):
         db.add(models.Orcamento(categoria_id=cats[cat].id, valor_limite=limite, usuario_id=usuario.id))

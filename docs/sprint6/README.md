@@ -15,7 +15,7 @@
 ### Como funciona
 
 ```
-Navegador ──POST /api/assistente/chat──▶ FastAPI ──POST /api/chat──▶ Ollama (localhost:11434)
+Navegador ──POST /api/assistente/chat/stream──▶ FastAPI ──POST /api/chat──▶ Ollama (localhost:11434)
                                            │                              │
                               monta o contexto do usuário        roda o modelo qwen2.5:3b
                               (saldo, gastos, orçamentos, metas)  na CPU/GPU da máquina

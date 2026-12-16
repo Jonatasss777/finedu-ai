@@ -398,8 +398,8 @@
       <button class="nav-item" data-screen="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg><span>Perfil</span></button>
     </div>
     <div class="nav-foot" data-goto="perfil">
-      <div class="avatar">JT</div>
-      <div class="nav-foot-text"><div class="name" id="navUserName">Jonatas Andrade</div><div class="role">Perfil moderado</div></div>
+      <div class="avatar" id="navUserInitials">JT</div>
+      <div class="nav-foot-text"><div class="name" id="navUserName">Jonatas Andrade</div><div class="role" id="navUserPerfil">Perfil moderado</div></div>
     </div>
   </nav>
 
@@ -425,10 +425,10 @@
         <div class="card" style="background:var(--risk-light); border-color:var(--risk); display:flex; flex-direction:column; gap:10px;">
           <span class="chip chip-risk" style="width:fit-content;">Comparativo</span>
           <h3 style="margin-top:2px;">Aposta vs. investimento</h3>
-          <p style="font-size:13.5px; color:var(--text-muted); margin:0;">Se os R$ 150/mês que você apostou em 2026 tivessem ido para a bolsa:</p>
-          <div class="row-between">
-            <div><div class="label" style="font-size:12px;color:var(--text-muted);">Você perdeu</div><div class="num" style="font-size:20px;color:var(--risk);">R$ 1.350</div></div>
-            <div><div class="label" style="font-size:12px;color:var(--text-muted);">Teria acumulado</div><div class="num" style="font-size:20px;color:var(--brand-dark);">R$ 1.980</div></div>
+          <p style="font-size:13.5px; color:var(--text-muted); margin:0;" id="dashApostaTexto">Carregando...</p>
+          <div class="row-between" id="dashApostaValores">
+            <div><div class="label" style="font-size:12px;color:var(--text-muted);">Você gastou em apostas</div><div class="num" style="font-size:20px;color:var(--risk);" id="dashApostaTotal">R$ 0</div></div>
+            <div><div class="label" style="font-size:12px;color:var(--text-muted);">Teria acumulado</div><div class="num" style="font-size:20px;color:var(--brand-dark);" id="dashApostaInvestido">R$ 0</div></div>
           </div>
           <button class="btn btn-ghost" data-goto="jogos" style="align-self:flex-start;">Ver simulação completa</button>
         </div>
@@ -698,7 +698,7 @@
           <div class="profile-avatar-lg" id="profileAvatarInitials">JT</div>
           <div>
             <h3 style="margin:0 0 4px; font-size:18px;" id="profileUserName">Jonatas Andrade</h3>
-            <div style="font-size:13px; color:var(--text-muted);" id="profileUserEmail">jonatas@email.com · membro desde jan/2026</div>
+            <div style="font-size:13px; color:var(--text-muted);" id="profileUserEmail">jonatas@email.com</div>
           </div>
           <button class="btn btn-ghost" style="margin-left:auto;">Trocar foto</button>
         </div>
@@ -709,27 +709,29 @@
           <h3>Dados pessoais</h3>
           <div class="form-grid" style="grid-template-columns:1fr 1fr; margin-top:12px;">
             <div class="field"><label>Nome completo</label><input type="text" id="profileNomeInput" value="Jonatas Andrade"></div>
-            <div class="field"><label>E-mail</label><input type="email" id="profileEmailInput" value="jonatas@email.com"></div>
-            <div class="field"><label>Telefone</label><input type="text" value="(85) 99999-0000"></div>
-            <div class="field"><label>Data de nascimento</label><input type="text" value="14/03/1999"></div>
+            <div class="field"><label>E-mail</label><input type="email" id="profileEmailInput" value="jonatas@email.com" readonly title="O e-mail é usado no login e não pode ser alterado"></div>
+            <div class="field"><label>Telefone</label><input type="text" id="profileTelefoneInput" placeholder="(85) 99999-0000" maxlength="20"></div>
+            <div class="field"><label>Data de nascimento</label><input type="text" id="profileNascInput" placeholder="DD/MM/AAAA" maxlength="10"></div>
           </div>
           <div class="field" style="margin-top:14px;">
             <label>Perfil de investidor</label>
             <div class="investor-opts">
-              <label class="investor-opt"><input type="radio" name="perfilInv"><span>Conservador</span></label>
-              <label class="investor-opt"><input type="radio" name="perfilInv" checked><span>Moderado</span></label>
-              <label class="investor-opt"><input type="radio" name="perfilInv"><span>Arrojado</span></label>
+              <label class="investor-opt"><input type="radio" name="perfilInv" value="Conservador"><span>Conservador</span></label>
+              <label class="investor-opt"><input type="radio" name="perfilInv" value="Moderado" checked><span>Moderado</span></label>
+              <label class="investor-opt"><input type="radio" name="perfilInv" value="Arrojado"><span>Arrojado</span></label>
             </div>
           </div>
+          <p class="form-msg" id="profileMsg" style="margin-top:12px;"></p>
           <button class="btn btn-primary" style="margin-top:18px;" id="btnSaveProfile">Salvar alterações</button>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:16px;">
           <div class="card">
             <h3>Segurança</h3>
-            <div class="field" style="margin:12px 0;"><label>Senha atual</label><input type="password" placeholder="••••••••"></div>
-            <div class="field" style="margin-bottom:12px;"><label>Nova senha</label><input type="password" placeholder="Digite a nova senha"></div>
-            <button class="btn btn-ghost">Atualizar senha</button>
+            <div class="field" style="margin:12px 0;"><label>Senha atual</label><input type="password" id="senhaAtualInput" placeholder="••••••••"></div>
+            <div class="field" style="margin-bottom:12px;"><label>Nova senha</label><input type="password" id="senhaNovaInput" placeholder="Mínimo de 6 caracteres"></div>
+            <p class="form-msg" id="senhaMsg" style="margin:0 0 12px;"></p>
+            <button class="btn btn-ghost" id="btnTrocarSenha">Atualizar senha</button>
           </div>
           <div class="card">
             <h3>Preferências</h3>
@@ -774,6 +776,11 @@ function applyUserToUI(usuario){
   document.getElementById('profileNomeInput').value = usuario.nome;
   document.getElementById('profileEmailInput').value = usuario.email;
   document.getElementById('profileAvatarInitials').textContent = initials(usuario.nome);
+  document.getElementById('navUserInitials').textContent = initials(usuario.nome);
+  document.getElementById('navUserPerfil').textContent = 'Perfil ' + (usuario.perfil_investidor || 'Moderado').toLowerCase();
+  document.getElementById('profileTelefoneInput').value = usuario.telefone || '';
+  document.getElementById('profileNascInput').value = usuario.data_nascimento || '';
+  document.querySelectorAll('input[name="perfilInv"]').forEach(r => r.checked = r.value === (usuario.perfil_investidor || 'Moderado'));
 }
 
 function showFormError(elId, msg){
@@ -883,9 +890,42 @@ document.getElementById('registerForm').addEventListener('submit', async (e) => 
   }
 });
 
-document.getElementById('btnSaveProfile').addEventListener('click', ()=>{ const b=document.getElementById('btnSaveProfile'); const old=b.textContent; b.textContent='Salvo ✓'; setTimeout(()=>b.textContent=old, 1500); });
+function avisoPerfil(id, texto, ok){
+  const el = document.getElementById(id);
+  el.textContent = texto; el.style.display = 'block';
+  el.style.color = ok ? 'var(--brand-dark)' : '';
+}
+document.getElementById('btnSaveProfile').addEventListener('click', async ()=>{
+  const b = document.getElementById('btnSaveProfile');
+  const perfil = document.querySelector('input[name="perfilInv"]:checked');
+  b.disabled = true;
+  try{
+    const usuario = await api('PUT', '/api/auth/me', {
+      nome: document.getElementById('profileNomeInput').value.trim(),
+      telefone: document.getElementById('profileTelefoneInput').value.trim() || null,
+      data_nascimento: document.getElementById('profileNascInput').value.trim() || null,
+      perfil_investidor: perfil ? perfil.value : 'Moderado',
+    });
+    applyUserToUI(usuario);
+    avisoPerfil('profileMsg', 'Dados salvos ✓', true);
+  }catch(err){ avisoPerfil('profileMsg', err.message, false); }
+  finally{ b.disabled = false; }
+});
+document.getElementById('btnTrocarSenha').addEventListener('click', async ()=>{
+  const atual = document.getElementById('senhaAtualInput'), nova = document.getElementById('senhaNovaInput');
+  if(nova.value.length < 6){ avisoPerfil('senhaMsg', 'A nova senha precisa ter pelo menos 6 caracteres.', false); return; }
+  try{
+    await api('PUT', '/api/auth/senha', { senha_atual: atual.value, nova_senha: nova.value });
+    atual.value = ''; nova.value = '';
+    avisoPerfil('senhaMsg', 'Senha atualizada ✓', true);
+  }catch(err){ avisoPerfil('senhaMsg', err.message, false); }
+});
 document.getElementById('btnLogout').addEventListener('click', ()=>{
   authToken = null; currentUser = null;
+  // Limpa a conversa do assistente para o próximo usuário não ver as mensagens deste.
+  historicoChat = [];
+  document.querySelectorAll('#chatBody .msg').forEach((m, i) => { if(i > 0) m.remove(); });
+  document.querySelector('.nav-item[data-screen="dashboard"]').click();
   document.getElementById('loginScreen').style.display='flex';
 });
 
@@ -904,8 +944,9 @@ const fmt = n => n.toLocaleString('pt-BR', {style:'currency', currency:'BRL', ma
 // ================== Sprints IV e V: dados vindos da API ==================
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt2 = n => Number(n).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
-const hojeISO = () => new Date().toISOString().slice(0,10);
-const mesAtual = () => new Date().toISOString().slice(0,7);
+// Data local (toISOString usa UTC: no Brasil, depois das 21h já seria o dia seguinte).
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const mesAtual = () => hojeISO().slice(0,7);
 const dataBR = iso => iso ? iso.split('-').reverse().join('/') : '';
 const NOMES_TIPO = {receita:'Receitas', despesa:'Despesas', investimento:'Investimentos'};
 const CORES_TIPO = {receita:'var(--brand-dark)', despesa:'var(--risk)', investimento:'var(--gold)'};
@@ -942,6 +983,13 @@ async function carregarDashboard(){
   document.getElementById('dashAlertas').innerHTML = d.alertas_orcamento.length
     ? d.alertas_orcamento.map(o=>`<div class="alert-row ${o.status}"><span>${esc(o.categoria_icone)}</span><span style="flex:1;"><strong>${esc(o.categoria_nome)}</strong>: ${o.status==='estourado' ? 'passou ' + fmt2(-o.restante) + ' do limite' : 'já usou ' + o.percentual + '% do limite'}</span><span class="num">${fmt(o.gasto)} / ${fmt(o.valor_limite)}</span></div>`).join('')
     : '<div class="empty">Nenhuma categoria perto do limite este mês. 👏</div>';
+  const ap = d.apostas_ano;
+  document.getElementById('dashApostaValores').style.display = ap.total > 0 ? '' : 'none';
+  document.getElementById('dashApostaTexto').textContent = ap.total > 0
+    ? `Em ${ap.ano} você gastou em média ${fmt2(ap.media_mensal)} por mês com apostas. Se esse dinheiro tivesse sido investido a 0,8% ao mês:`
+    : `Você não registrou gastos com apostas em ${ap.ano}. Continue assim! Veja na simulação quanto as apostas custam no longo prazo.`;
+  document.getElementById('dashApostaTotal').textContent = fmt(ap.total);
+  document.getElementById('dashApostaInvestido').textContent = fmt(ap.teria_acumulado);
   document.getElementById('dashGoals').innerHTML = d.metas.length ? d.metas.map(m=>cardMeta(m, false)).join('') : '<div class="empty">Nenhuma meta ainda.</div>';
 }
 

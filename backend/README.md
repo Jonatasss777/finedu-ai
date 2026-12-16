@@ -12,6 +12,7 @@ API em FastAPI + SQLAlchemy + JWT + bcrypt.
 ## Como rodar localmente
 
 ```bash
+# Requer Python 3.10 ou mais novo
 # 1. Criar e ativar o ambiente virtual
 python3 -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
@@ -24,7 +25,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 A API sobe em `http://127.0.0.1:8000`. A documentação interativa (Swagger) fica em
-`http://127.0.0.1:8000/docs` — dá pra testar os três endpoints direto pelo navegador.
+`http://127.0.0.1:8000/docs` — dá pra testar todos os endpoints direto pelo navegador.
 
 Por padrão o banco é **SQLite** (`finedu.db`, criado automaticamente na primeira execução).
 Para usar PostgreSQL, defina a variável de ambiente `DATABASE_URL` antes de subir o servidor:
@@ -41,6 +42,8 @@ export DATABASE_URL="postgresql://usuario:senha@localhost:5432/finedu_ai"
 | POST   | `/api/auth/login`   | Autentica com e-mail e senha, retorna um token   | `200`   | `401` e-mail ou senha incorretos |
 | GET    | `/api/auth/me`      | Retorna o usuário autenticado (rota protegida)   | `200`   | `401` sem token ou token inválido/expirado |
 | POST   | `/api/auth/demo`    | Cria uma conta de demonstração com dados de exemplo | `200` | — |
+| PUT    | `/api/auth/me`      | Atualiza nome, telefone, data de nascimento e perfil de investidor | `200` | `401` / `422` |
+| PUT    | `/api/auth/senha`   | Troca a senha (confere a senha atual)            | `204`   | `400` senha atual incorreta / `401` |
 
 As rotas de `/api/categorias`, `/api/transacoes`, `/api/metas`, `/api/simulacoes`, `/api/dashboard`, `/api/orcamentos` e `/api/assistente`
 exigem o token e estão documentadas no Swagger (`/docs`) e no documento de modelo de dados.
