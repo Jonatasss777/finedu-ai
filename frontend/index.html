@@ -156,6 +156,16 @@
   .field input:focus, .field select:focus, button:focus-visible, .nav-item:focus-visible{
     outline:2px solid var(--brand); outline-offset:2px;
   }
+  /* Botão de mostrar/ocultar senha */
+  .senha-wrap{ position:relative; display:block; width:100%; }
+  .senha-wrap input{ width:100%; padding-right:44px !important; box-sizing:border-box; }
+  .btn-olho{
+    position:absolute; top:50%; right:6px; transform:translateY(-50%);
+    display:flex; align-items:center; justify-content:center; width:32px; height:32px;
+    border:0; border-radius:7px; background:transparent; color:var(--text-muted); cursor:pointer; padding:0;
+  }
+  .btn-olho:hover{ color:var(--text); background:var(--border); }
+  .btn-olho svg{ width:18px; height:18px; }
   .form-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; align-items:end; }
   @media (max-width:900px){ .form-grid{ grid-template-columns:1fr 1fr; } }
 
@@ -325,13 +335,13 @@
   </div>
   <div class="login-form-side">
     <div class="login-box">
-      <h1>Bem-vindo de volta</h1>
-      <p class="sub">Entre para continuar organizando sua vida financeira.</p>
+      <h1 id="loginTitulo">Bem-vindo ao FinEdu AI</h1>
+      <p class="sub" id="loginSub">Entre na sua conta ou crie uma grátis para começar a organizar sua vida financeira.</p>
       <form id="loginForm">
-        <div class="field"><label>E-mail</label><input type="email" id="loginEmail" placeholder="jonatas@email.com" value="jonatas@email.com"></div>
+        <div class="field"><label>E-mail</label><input type="email" id="loginEmail" placeholder="seu@email.com" autocomplete="username"></div>
         <div class="field"><label>Senha</label><input type="password" id="loginPass" placeholder="Digite sua senha"></div>
         <div class="login-actions-row">
-          <label style="display:flex; align-items:center; gap:6px; color:var(--text-muted);"><input type="checkbox" checked style="width:auto;"> Lembrar de mim</label>
+          <label style="display:flex; align-items:center; gap:6px; color:var(--text-muted);"><input type="checkbox" id="loginLembrar" style="width:auto;"> Lembrar de mim</label>
           <a href="#">Esqueci a senha</a>
         </div>
         <p id="loginError" style="display:none; color:var(--risk); font-size:13px; margin:-6px 0 14px;"></p>
@@ -360,7 +370,7 @@
       <p class="sub">Leva menos de 2 minutos para começar a organizar suas finanças.</p>
       <form id="registerForm">
         <div class="field"><label>Nome completo</label><input type="text" id="regNome" placeholder="Jonatas Andrade" required></div>
-        <div class="field"><label>E-mail</label><input type="email" id="regEmail" placeholder="jonatas@email.com" required></div>
+        <div class="field"><label>E-mail</label><input type="email" id="regEmail" placeholder="seu@email.com" required></div>
         <div class="field"><label>Senha</label><input type="password" id="regSenha" placeholder="Crie uma senha" required></div>
         <div class="field">
           <label>Perfil de investidor</label>
@@ -810,7 +820,7 @@ async function api(metodo, caminho, corpo){
   if(resposta.status === 204) return null;
   const dados = await resposta.json().catch(()=>({}));
   if(!resposta.ok){
-    if(resposta.status === 401 && authToken){ authToken = null; document.getElementById('loginScreen').style.display='flex'; }
+    if(resposta.status === 401 && authToken){ authToken = null; limparSessao(); document.getElementById('loginScreen').style.display='flex'; }
     let msg = dados.detail;
     if(Array.isArray(msg)) msg = 'Confira os campos: ' + msg.map(e=>e.loc[e.loc.length-1]).join(', ');
     throw new Error(msg || 'Ocorreu um erro inesperado.');
@@ -818,6 +828,60 @@ async function api(metodo, caminho, corpo){
   return dados;
 }
 const chamarAPI = (caminho, corpo) => api('POST', caminho, corpo);
+
+// ---------- Sessão salva no navegador ----------
+// O token fica no localStorage quando "Lembrar de mim" está marcado (continua logado mesmo
+// fechando o navegador) e no sessionStorage quando não está (continua logado ao atualizar a
+// página, mas sai ao fechar a aba). Sem isso, o token só existia na memória e o F5 o apagava.
+const CHAVE_TOKEN = 'finedu_token';
+const CHAVE_EMAIL = 'finedu_email_lembrado';
+const CHAVE_JA_ENTROU = 'finedu_ja_entrou';
+
+function salvarSessao(token, lembrar){
+  limparSessao();
+  (lembrar ? localStorage : sessionStorage).setItem(CHAVE_TOKEN, token);
+}
+function limparSessao(){
+  localStorage.removeItem(CHAVE_TOKEN);
+  sessionStorage.removeItem(CHAVE_TOKEN);
+}
+function marcarJaEntrou(){
+  localStorage.setItem(CHAVE_JA_ENTROU, '1');
+  prepararTelaLogin();
+}
+
+// Primeiro acesso neste navegador: título neutro. Quem já entrou antes vê "Bem-vindo de volta".
+// O e-mail só vem preenchido se a pessoa marcou "Lembrar de mim" no último login.
+function prepararTelaLogin(){
+  const jaEntrou = localStorage.getItem(CHAVE_JA_ENTROU) === '1';
+  document.getElementById('loginTitulo').textContent = jaEntrou ? 'Bem-vindo de volta' : 'Bem-vindo ao FinEdu AI';
+  document.getElementById('loginSub').textContent = jaEntrou
+    ? 'Entre para continuar organizando sua vida financeira.'
+    : 'Entre na sua conta ou crie uma grátis para começar a organizar sua vida financeira.';
+  const emailLembrado = localStorage.getItem(CHAVE_EMAIL);
+  document.getElementById('loginEmail').value = emailLembrado || '';
+  document.getElementById('loginLembrar').checked = !!emailLembrado;
+}
+
+// Ao abrir ou atualizar a página: se há um token salvo e ele ainda vale, entra direto.
+async function restaurarSessao(){
+  const token = localStorage.getItem(CHAVE_TOKEN) || sessionStorage.getItem(CHAVE_TOKEN);
+  if(!token) return;
+  authToken = token;
+  document.getElementById('loginScreen').style.display = 'none';
+  try{
+    const usuario = await api('GET', '/api/auth/me');
+    applyUserToUI(usuario);
+    enterApp();
+    carregarTudo();
+  }catch(err){
+    // Token expirado ou inválido (o api() já limpou e voltou ao login) ou backend fora do ar.
+    authToken = null;
+    document.getElementById('loginScreen').style.display = 'flex';
+    if(!/conectar/.test(err.message)) limparSessao();
+    else showFormError('loginError', err.message);
+  }
+}
 
 // ---------- Login ----------
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -832,6 +896,11 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   try{
     const dados = await chamarAPI('/api/auth/login', { email, senha });
     authToken = dados.access_token;
+    const lembrar = document.getElementById('loginLembrar').checked;
+    if(lembrar) localStorage.setItem(CHAVE_EMAIL, email); else localStorage.removeItem(CHAVE_EMAIL);
+    salvarSessao(authToken, lembrar);
+    marcarJaEntrou();
+    document.getElementById('loginPass').value = '';
     applyUserToUI(dados.usuario);
     enterApp();
     carregarTudo();
@@ -850,6 +919,7 @@ document.getElementById('btnGuest').addEventListener('click', async () => {
   try{
     const dados = await chamarAPI('/api/auth/demo', {});
     authToken = dados.access_token;
+    salvarSessao(authToken, false);
     applyUserToUI(dados.usuario);
     enterApp();
     carregarTudo();
@@ -880,6 +950,8 @@ document.getElementById('registerForm').addEventListener('submit', async (e) => 
   try{
     const dados = await chamarAPI('/api/auth/register', { nome, email, senha, perfil_investidor });
     authToken = dados.access_token;
+    salvarSessao(authToken, false);
+    marcarJaEntrou();
     applyUserToUI(dados.usuario);
     enterApp();
     carregarTudo();
@@ -921,13 +993,19 @@ document.getElementById('btnTrocarSenha').addEventListener('click', async ()=>{
   }catch(err){ avisoPerfil('senhaMsg', err.message, false); }
 });
 document.getElementById('btnLogout').addEventListener('click', ()=>{
-  authToken = null; currentUser = null;
+  authToken = null; currentUser = null; ocultarSenhas();
   // Limpa a conversa do assistente para o próximo usuário não ver as mensagens deste.
   historicoChat = [];
   document.querySelectorAll('#chatBody .msg').forEach((m, i) => { if(i > 0) m.remove(); });
   document.querySelector('.nav-item[data-screen="dashboard"]').click();
   document.getElementById('loginScreen').style.display='flex';
 });
+
+// Sair: apaga o token salvo para o F5 não entrar de novo e prepara a tela de login.
+document.getElementById('btnLogout').addEventListener('click', ()=>{ limparSessao(); prepararTelaLogin(); });
+
+prepararTelaLogin();
+restaurarSessao();
 
 // ---------- Navigation ----------
 document.querySelectorAll('.nav-item, [data-goto]').forEach(el=>{
@@ -1455,6 +1533,39 @@ async function sendMsg(text){
 document.getElementById('btnSend').addEventListener('click', ()=> sendMsg(document.getElementById('chatInput').value));
 document.getElementById('chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); sendMsg(e.target.value); } });
 document.querySelectorAll('.quick-q').forEach(b=> b.addEventListener('click', ()=> sendMsg(b.dataset.q)));
+
+// Ícone de olho nos campos de senha: alterna entre mostrar e ocultar o que foi digitado.
+const ICONE_OLHO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+const ICONE_OLHO_FECHADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function atualizarOlho(botao, input){
+  const visivel = input.type === 'text';
+  botao.innerHTML = visivel ? ICONE_OLHO_FECHADO : ICONE_OLHO;
+  botao.setAttribute('aria-label', visivel ? 'Ocultar senha' : 'Mostrar senha');
+  botao.title = visivel ? 'Ocultar senha' : 'Mostrar senha';
+  botao.setAttribute('aria-pressed', visivel ? 'true' : 'false');
+}
+function ocultarSenhas(){
+  document.querySelectorAll('.senha-wrap input').forEach(input => {
+    input.type = 'password';
+    atualizarOlho(input.parentElement.querySelector('.btn-olho'), input);
+  });
+}
+document.querySelectorAll('input[type="password"]').forEach(input => {
+  const wrap = document.createElement('div');
+  wrap.className = 'senha-wrap';
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  const botao = document.createElement('button');
+  botao.type = 'button';
+  botao.className = 'btn-olho';
+  wrap.appendChild(botao);
+  atualizarOlho(botao, input);
+  botao.addEventListener('click', () => {
+    input.type = input.type === 'password' ? 'text' : 'password';
+    atualizarOlho(botao, input);
+    input.focus();
+  });
+});
 </script>
 </body>
 </html>
