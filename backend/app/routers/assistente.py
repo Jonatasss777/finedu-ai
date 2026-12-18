@@ -1,8 +1,5 @@
-"""Assistente FinEdu (Sprint VI): IA de educação financeira rodando 100% local com o Ollama.
+"""Assistente FinEdu: IA de educação financeira rodando 100% local com o Ollama."""
 
-Nenhum dado sai da máquina: a API conversa com o Ollama em http://localhost:11434, que executa
-um modelo de linguagem aberto (padrão: qwen2.5:3b) no próprio computador.
-"""
 import json
 import os
 import threading
